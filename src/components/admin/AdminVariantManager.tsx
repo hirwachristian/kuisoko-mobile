@@ -36,9 +36,6 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
   const [selectedBulkColors, setSelectedBulkColors] = useState<string[]>([]);
   const [bulkSizes, setBulkSizes] = useState('');
   const [newColorName, setNewColorName] = useState('');
-  // Which sizes are checked for the "assign one photo to several sizes at once" tool below -
-  // mirrors the Bulk Generate color chips above, but for photo assignment instead of variants.
-  const [selectedSizesForPhoto, setSelectedSizesForPhoto] = useState<string[]>([]);
 
   const toggleBulkColor = (color: string) => {
     setSelectedBulkColors((prev) => (prev.includes(color) ? prev.filter((c) => c !== color) : [...prev, color]));
@@ -111,18 +108,15 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     onSizeImagesChange(rest);
   };
 
-  const toggleSizeForPhoto = (size: string) => {
-    setSelectedSizesForPhoto((prev) => (prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]));
-  };
-
-  // Assigns one photo to every currently-checked size in one shot - e.g. a size chart photo
-  // shared by S, M and L, instead of tapping the same photo three separate times.
-  const assignPhotoToSelectedSizes = (url: string) => {
-    if (selectedSizesForPhoto.length === 0) return;
-    const updated = { ...sizeImages };
-    selectedSizesForPhoto.forEach((size) => { updated[size] = url; });
-    onSizeImagesChange(updated);
-    setSelectedSizesForPhoto([]);
+  // Checking a size's box for this photo assigns it (replacing whatever other photo that size
+  // was checked under, if any - a size only ever has one photo); unchecking clears it. A single
+  // photo can have any number of its size boxes checked at once.
+  const toggleSizeForImage = (size: string, url: string) => {
+    if (sizeImages[size] === url) {
+      clearSizeImage(size);
+    } else {
+      setSizeImage(size, url);
+    }
   };
 
   // Image-stock rows (see AdminImageStockManager) share this same flat array but don't belong
@@ -282,72 +276,39 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
 
         {/* One photo per distinct size, independent of which color(s) it appears under - mirrors
             the per-color photo picker above, but keyed by size instead. Picking that size on the
-            product screen jumps the gallery to it, same as a color's own assigned photo does.
-            Sizes are selected in bulk (same chip pattern as Bulk Generate's colors above) so one
-            photo - e.g. a size chart - can be assigned to several sizes in a single tap instead of
-            repeating the same picker once per size. */}
+            product screen jumps the gallery to it, same as a color's own assigned photo does. Laid
+            out photo-first (each photo on the left, every size as a checkbox on its right) so one
+            photo can be checked for several sizes at once - e.g. a single size-chart photo
+            covering S, M and L - rather than assigning one size at a time. A size can only ever be
+            checked under one photo though (checking it here unchecks it wherever it was before),
+            since that's still just one photo per size underneath. */}
         {uniqueSizes.length > 0 && (
           <View style={styles.colorCard}>
             <Text style={styles.photoLabel}>Photo per size</Text>
             <Text style={styles.noImagesHint}>
-              Select one or more sizes, then tap a photo to assign it to all of them at once - handy when several sizes share the same photo (e.g. a size chart).
+              For each photo, check off every size it should represent - one photo can stand for more than one size.
             </Text>
             {images.length > 0 ? (
-              <>
-                <Text style={[styles.photoLabel, { marginTop: 10, marginBottom: 6 }]}>Select sizes</Text>
-                <View style={styles.chipRow}>
-                  {uniqueSizes.map((size) => {
-                    const selected = selectedSizesForPhoto.includes(size);
-                    return (
-                      <TouchableOpacity key={size} style={[styles.colorChip, selected && styles.colorChipSelected]} onPress={() => toggleSizeForPhoto(size)}>
-                        <Text style={[styles.colorChipText, selected && styles.colorChipTextSelected]}>{size}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                <Text style={[styles.photoLabel, { marginTop: 10, marginBottom: 6 }]}>
-                  {selectedSizesForPhoto.length > 0
-                    ? `Tap a photo to assign it to ${selectedSizesForPhoto.join(', ')}`
-                    : 'Select at least one size above, then pick its photo below'}
-                </Text>
-                <View style={styles.photoRow}>
-                  {images.map((url) => {
-                    const isSelected = selectedSizesForPhoto.length > 0 && selectedSizesForPhoto.every((s) => sizeImages[s] === url);
-                    return (
-                      <TouchableOpacity
-                        key={url}
-                        disabled={selectedSizesForPhoto.length === 0}
-                        onPress={() => assignPhotoToSelectedSizes(url)}
-                        style={[styles.photoThumbWrap, isSelected && styles.photoThumbSelected, selectedSizesForPhoto.length === 0 && { opacity: 0.4 }]}
-                      >
-                        <Image source={{ uri: url }} style={styles.photoThumb} />
-                        {isSelected && (
-                          <View style={styles.photoCheckOverlay}>
-                            <Check size={16} color={colors.white} strokeWidth={3} />
-                          </View>
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.slate200, gap: 8 }}>
-                  <Text style={styles.photoLabel}>Current assignment per size</Text>
-                  {uniqueSizes.map((size) => (
-                    <View key={size} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <Text style={[styles.photoLabel, { width: 40 }]}>{size}</Text>
-                      {sizeImages[size] ? (
-                        <TouchableOpacity onPress={() => clearSizeImage(size)}>
-                          <Image source={{ uri: sizeImages[size] }} style={{ width: 32, height: 32, borderRadius: 6, borderWidth: 1, borderColor: colors.slate200 }} />
-                        </TouchableOpacity>
-                      ) : (
-                        <Text style={[styles.noImagesHint, { fontStyle: 'italic' }]}>No photo assigned</Text>
-                      )}
+              <View style={{ marginTop: 10, gap: 10 }}>
+                {images.map((url) => (
+                  <View key={url} style={styles.sizePhotoRow}>
+                    <Image source={{ uri: url }} style={styles.sizePhotoThumb} />
+                    <View style={styles.sizeCheckboxWrap}>
+                      {uniqueSizes.map((size) => {
+                        const checked = sizeImages[size] === url;
+                        return (
+                          <TouchableOpacity key={size} style={styles.sizeCheckboxRow} onPress={() => toggleSizeForImage(size, url)}>
+                            <View style={[styles.sizeCheckbox, checked && styles.sizeCheckboxChecked]}>
+                              {checked && <Check size={12} color={colors.white} strokeWidth={3} />}
+                            </View>
+                            <Text style={styles.sizeCheckboxLabel}>{size}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
                     </View>
-                  ))}
-                </View>
-              </>
+                  </View>
+                ))}
+              </View>
             ) : (
               <Text style={styles.noImagesHint}>Upload product images above to assign one to a size.</Text>
             )}
@@ -427,6 +388,13 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   photoThumbSelected: { borderColor: colors.emerald600 },
   photoThumb: { width: 44, height: 44, backgroundColor: colors.white },
   photoCheckOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6,95,70,0.4)', alignItems: 'center', justifyContent: 'center' },
+  sizePhotoRow: { flexDirection: 'row', gap: 12, padding: 10, borderRadius: 12, backgroundColor: colors.slate50 },
+  sizePhotoThumb: { width: 56, height: 56, borderRadius: 10, backgroundColor: colors.white },
+  sizeCheckboxWrap: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignContent: 'flex-start' },
+  sizeCheckboxRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sizeCheckbox: { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: colors.slate200, alignItems: 'center', justifyContent: 'center' },
+  sizeCheckboxChecked: { backgroundColor: colors.accentText, borderColor: colors.accentText },
+  sizeCheckboxLabel: { fontSize: 12, fontWeight: '700', color: colors.slate700 },
   noImagesHint: { fontSize: 11.5, color: colors.amber800, marginTop: 10 },
   variantRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 8 },
   variantInput: { flex: 1 },
