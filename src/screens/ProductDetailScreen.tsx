@@ -106,12 +106,9 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
       apiFetch<{ product: Product }>(`/products/${productId}`).then(({ product: p }) => {
         setProduct(p);
         navigation.setOptions({ title: p.name });
-        // Whichever photo is starred as this product's thumbnail is also where the gallery opens,
-        // so what a shopper saw on the card matches what they see right after opening the product,
-        // instead of always defaulting to the first uploaded image regardless of what's starred.
-        const thumb = getProductThumbnail(p);
-        const idx = thumb ? p.images.indexOf(thumb) : -1;
-        setActiveImage(idx >= 0 ? idx : 0);
+        // The gallery itself (displayImages, below) already puts a starred thumbnail first, so
+        // opening on index 0 is always correct here regardless of what's starred.
+        setActiveImage(0);
       }),
       apiFetch<{ products: Product[] }>('/products').then(({ products }) => setAllProducts(products)),
       fetchAlsoBought(productId).then(({ products }) => setAlsoBought(products)).catch(() => setAlsoBought([])),
@@ -182,10 +179,27 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
     : undefined;
   const requiresSelection = hasAnyColorOrSize && !matchedVariant;
 
+  // A deliberately-starred thumbnail (product.thumbnailImages - not getProductThumbnail's
+  // images[0] fallback, which would wrongly mark every un-starred product's ordinary first photo
+  // as "the thumbnail" too) is meant to welcome the shopper here first as well, matching the card -
+  // moved to the front of the gallery/thumbnail strip rather than just auto-selected while still
+  // sitting wherever it was uploaded. Swiping through the rest of the gallery works exactly as
+  // before; this only changes what opens first. Matches frontend/pages/ProductDetail.tsx.
+  const explicitThumbnail = product.thumbnailImages && product.thumbnailImages.length > 0 ? product.thumbnailImages[0] : undefined;
+  const displayImages = explicitThumbnail && product.images.includes(explicitThumbnail)
+    ? [explicitThumbnail, ...product.images.filter((img) => img !== explicitThumbnail)]
+    : product.images;
+
   // An alternative to color/size variants for a product that isn't meant to vary by either, but
   // still has per-photo stock (AdminImageStockManager) - the gallery itself is the picker, so
   // whichever photo is currently on screen (`currentImage`) IS the selection.
-  const currentImage = product.images[activeImage];
+  const currentImage = displayImages[activeImage];
+
+  // The thumbnail slide is a cover shot for the card/listing, not itself a specific item to buy -
+  // Add to Cart/Buy Now stay hidden while it's on screen and reappear the moment the shopper
+  // swipes to any other photo. Only ever true for a deliberately-starred thumbnail, never for the
+  // plain "first photo" every other product opens on.
+  const isViewingThumbnailOnly = !!explicitThumbnail && currentImage === explicitThumbnail;
   // Per-image stock is "instead of" color/size (AdminImageStockManager's own framing) - a product
   // is meant to use exactly one of the two systems. If real color/size variants exist (derived the
   // same way availableColors/availableSizes above already do), any stray/leftover image-stock rows
@@ -236,7 +250,7 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
     setSelectedColor(nextColor);
     const image = nextColor ? product.colorImages?.[nextColor] : undefined;
     if (!image) return;
-    const index = product.images.indexOf(image);
+    const index = displayImages.indexOf(image);
     if (index !== -1) setActiveImage(index);
   };
 
@@ -252,8 +266,8 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   // checked (the default) means the photos are just views of one item, so the cart/order always
   // gets the first/main image; unchecked restores attaching whichever photo was on screen.
   const cartImage = hasColorSizeVariants || hasImageStockVariants
-    ? product.images[activeImage]
-    : (product.isSingleProduct ?? true) ? product.images[0] : product.images[activeImage];
+    ? displayImages[activeImage]
+    : (product.isSingleProduct ?? true) ? product.images[0] : displayImages[activeImage];
 
   const handleAddToCart = () => {
     if (requiresSelection) {
@@ -376,22 +390,22 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   // Ports frontend/pages/ProductDetail.tsx's gallery swipe: images and videos share one ordered
   // sequence (images first, then videos) so "next"/"previous" means the same thing across both,
   // with wraparound at either end - same as the website's goToMediaIndex/handleGalleryTouchEnd.
-  const mediaCount = product.images.length + (product.videoUrls?.length ?? 0);
-  const activeMediaIndex = activeVideoIndex !== null ? product.images.length + activeVideoIndex : activeImage;
+  const mediaCount = displayImages.length + (product.videoUrls?.length ?? 0);
+  const activeMediaIndex = activeVideoIndex !== null ? displayImages.length + activeVideoIndex : activeImage;
   const goToMediaIndex = (index: number) => {
     if (mediaCount === 0) return;
     const wrapped = ((index % mediaCount) + mediaCount) % mediaCount;
-    if (wrapped < product.images.length) {
+    if (wrapped < displayImages.length) {
       setActiveImage(wrapped);
       setActiveVideoIndex(null);
     } else {
-      setActiveVideoIndex(wrapped - product.images.length);
+      setActiveVideoIndex(wrapped - displayImages.length);
     }
   };
   // Admin-set name/description override for whichever photo is currently on screen, if any -
   // absent unless that specific image was deliberately customized (AdminImageDetailsManager).
   // Matches frontend/pages/ProductDetail.tsx's own activeImageDetail.
-  const activeImageDetail = product.imageDetails?.[product.images[activeImage]];
+  const activeImageDetail = product.imageDetails?.[displayImages[activeImage]];
 
   const galleryPanResponder = PanResponder.create({
     // Only claims the gesture once it's clearly horizontal and past a small threshold, so it
@@ -409,7 +423,7 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
         {activeVideoIndex !== null && product.videoUrls?.[activeVideoIndex] ? (
           <ProductVideoPlayer key={product.videoUrls[activeVideoIndex]} uri={product.videoUrls[activeVideoIndex]} style={styles.mainImage} />
         ) : (
-          <Image source={{ uri: product.images[activeImage] }} style={styles.mainImage} resizeMode="contain" />
+          <Image source={{ uri: displayImages[activeImage] }} style={styles.mainImage} resizeMode="contain" />
         )}
         {hasDiscount && (
           <View style={styles.discountBadge}>
@@ -448,9 +462,9 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
         </View>
       )}
 
-      {(product.images.length > 1 || (product.videoUrls?.length ?? 0) > 0) && (
+      {(displayImages.length > 1 || (product.videoUrls?.length ?? 0) > 0) && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbnailRow} contentContainerStyle={{ gap: 8 }}>
-          {product.images.map((img, i) => (
+          {displayImages.map((img, i) => (
             <TouchableOpacity key={img} style={styles.thumbnailWrap} onPress={() => { setActiveImage(i); setActiveVideoIndex(null); }}>
               <Image
                 source={{ uri: img }}
@@ -548,43 +562,49 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
           </>
         )}
 
-        {!isOutOfStock && (
-          <View style={styles.quantityStepperWrap}>
-            <TouchableOpacity
-              style={[styles.quantityButton, quantity <= 1 && styles.quantityButtonDisabled]}
-              disabled={quantity <= 1}
-              onPress={() => setQuantity((q) => Math.max(1, q - 1))}
-            >
-              <Minus size={18} color={quantity <= 1 ? colors.slate400 : colors.slate700} />
-            </TouchableOpacity>
-            <Text style={styles.quantityValue}>{quantity}</Text>
-            <TouchableOpacity
-              style={[styles.quantityButton, quantity >= effectiveStock && styles.quantityButtonDisabled]}
-              disabled={quantity >= effectiveStock}
-              onPress={() => setQuantity((q) => Math.min(effectiveStock, q + 1))}
-            >
-              <Plus size={18} color={quantity >= effectiveStock ? colors.slate400 : colors.slate700} />
-            </TouchableOpacity>
-          </View>
-        )}
+        {isViewingThumbnailOnly ? (
+          <Text style={styles.thumbnailCoverHint}>{t('detail_thumbnail_cover_hint')}</Text>
+        ) : (
+          <>
+            {!isOutOfStock && (
+              <View style={styles.quantityStepperWrap}>
+                <TouchableOpacity
+                  style={[styles.quantityButton, quantity <= 1 && styles.quantityButtonDisabled]}
+                  disabled={quantity <= 1}
+                  onPress={() => setQuantity((q) => Math.max(1, q - 1))}
+                >
+                  <Minus size={18} color={quantity <= 1 ? colors.slate400 : colors.slate700} />
+                </TouchableOpacity>
+                <Text style={styles.quantityValue}>{quantity}</Text>
+                <TouchableOpacity
+                  style={[styles.quantityButton, quantity >= effectiveStock && styles.quantityButtonDisabled]}
+                  disabled={quantity >= effectiveStock}
+                  onPress={() => setQuantity((q) => Math.min(effectiveStock, q + 1))}
+                >
+                  <Plus size={18} color={quantity >= effectiveStock ? colors.slate400 : colors.slate700} />
+                </TouchableOpacity>
+              </View>
+            )}
 
-        <View style={styles.actionRow}>
-          <TouchableOpacity
-            style={[styles.addToCartButton, isOutOfStock && styles.buttonDisabled]}
-            disabled={isOutOfStock}
-            onPress={handleAddToCart}
-          >
-            <ShoppingCart size={16} color={colors.white} />
-            <Text style={styles.addToCartText} numberOfLines={1}>{t('product_add_to_cart')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.buyNowButton, isOutOfStock && styles.buttonDisabled]}
-            disabled={isOutOfStock}
-            onPress={handleBuyNow}
-          >
-            <Text style={styles.buyNowText} numberOfLines={1}>{isOutOfStock ? t('product_sold_out') : t('product_buy_now')}</Text>
-          </TouchableOpacity>
-        </View>
+            <View style={styles.actionRow}>
+              <TouchableOpacity
+                style={[styles.addToCartButton, isOutOfStock && styles.buttonDisabled]}
+                disabled={isOutOfStock}
+                onPress={handleAddToCart}
+              >
+                <ShoppingCart size={16} color={colors.white} />
+                <Text style={styles.addToCartText} numberOfLines={1}>{t('product_add_to_cart')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.buyNowButton, isOutOfStock && styles.buttonDisabled]}
+                disabled={isOutOfStock}
+                onPress={handleBuyNow}
+              >
+                <Text style={styles.buyNowText} numberOfLines={1}>{isOutOfStock ? t('product_sold_out') : t('product_buy_now')}</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
 
         {product.groupBuyEnabled && !isOutOfStock && (
           <TouchableOpacity style={styles.groupOrderButton} onPress={() => navigation.navigate('GroupOrder', { productId: product.id })}>
@@ -818,6 +838,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   imageCaption: { paddingHorizontal: 16, marginTop: 8, marginBottom: 4 },
   imageCaptionName: { fontSize: 13.5, fontWeight: '800', color: colors.slate900 },
   imageCaptionDescription: { fontSize: 12, color: colors.slate600, marginTop: 2 },
+  thumbnailCoverHint: { fontSize: 13, fontStyle: 'italic', color: colors.slate600 },
   thumbnailRow: { paddingHorizontal: 12, marginBottom: 8 },
   thumbnailWrap: { alignItems: 'center', gap: 3 },
   thumbnail: { width: 64, height: 64, borderRadius: 14, backgroundColor: colors.slate100, borderWidth: 2 },
