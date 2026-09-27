@@ -269,9 +269,15 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
     if (index !== -1) setActiveImage(index);
   };
 
+  // Same idea as handleSelectColor, but keyed by size instead - via product.sizeImages.
   const handleSelectSize = (size: string) => {
     if (isSizeDisabled(size)) return;
-    setSelectedSize((prev) => (prev === size ? undefined : size));
+    const nextSize = selectedSize === size ? undefined : size;
+    setSelectedSize(nextSize);
+    const image = nextSize ? product.sizeImages?.[nextSize] : undefined;
+    if (!image) return;
+    const index = displayImages.indexOf(image);
+    if (index !== -1) setActiveImage(index);
   };
 
   // Whatever photo is actually on screen right now only counts as "the selection" when it's

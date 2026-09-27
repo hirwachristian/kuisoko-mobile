@@ -46,6 +46,7 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
   const [videoUrls, setVideoUrls] = useState<string[]>([]);
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [colorImages, setColorImages] = useState<Record<string, string>>({});
+  const [sizeImages, setSizeImages] = useState<Record<string, string>>({});
   const [imageDetails, setImageDetails] = useState<Record<string, { name?: string; description?: string }>>({});
   const [isLoading, setIsLoading] = useState(isEditing);
   const [isSaving, setIsSaving] = useState(false);
@@ -79,6 +80,7 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
       setVideoUrls(p.videoUrls ?? []);
       setVariants(p.variants);
       setColorImages(p.colorImages ?? {});
+      setSizeImages(p.sizeImages ?? {});
       setImageDetails(p.imageDetails ?? {});
       setIsLoading(false);
     });
@@ -264,6 +266,7 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
       thumbnailImages,
       videoUrls,
       colorImages,
+      sizeImages,
       imageDetails,
       groupBuyEnabled,
       isSingleProduct,
@@ -429,6 +432,8 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
         images={images}
         colorImages={colorImages}
         onColorImagesChange={setColorImages}
+        sizeImages={sizeImages}
+        onSizeImagesChange={setSizeImages}
         productStock={parseInt(stock, 10) || 0}
       />
 

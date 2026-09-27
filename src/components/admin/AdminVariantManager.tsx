@@ -19,6 +19,9 @@ interface AdminVariantManagerProps {
   /** Maps a variant color to one of `images` - see Product.colorImages. */
   colorImages: Record<string, string>;
   onColorImagesChange: (colorImages: Record<string, string>) => void;
+  /** Same idea, keyed by size instead of color - see Product.sizeImages. */
+  sizeImages: Record<string, string>;
+  onSizeImagesChange: (sizeImages: Record<string, string>) => void;
   /** The product's own overall stock count - variant stock is a breakdown of it, so it can never
    * add up to more than this. */
   productStock: number;
@@ -27,7 +30,7 @@ interface AdminVariantManagerProps {
 // Ports frontend/components/AdminVariantManager.tsx 1:1: a bulk generator (pick colors + a
 // comma-separated size list, expand into the full color x size matrix in one shot) above a
 // per-color grouped editor, instead of a flat "add one variant row at a time" list.
-const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onChange, images, colorImages, onColorImagesChange, productStock }) => {
+const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onChange, images, colorImages, onColorImagesChange, sizeImages, onSizeImagesChange, productStock }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
   const [selectedBulkColors, setSelectedBulkColors] = useState<string[]>([]);
@@ -98,11 +101,21 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
   };
 
   const setColorImage = (color: string, url: string) => onColorImagesChange({ ...colorImages, [color]: url });
+  const setSizeImage = (size: string, url: string) => onSizeImagesChange({ ...sizeImages, [size]: url });
 
   // Image-stock rows (see AdminImageStockManager) share this same flat array but don't belong
   // here at all - without this filter they'd fall into the "no color" bucket below and render as
   // a bogus empty size/price/stock row.
   const colorSizeVariants = variants.filter((v) => !v.imageUrl);
+
+  // Every distinct size across ALL variants (whichever color, or none at all), in first-appearance
+  // order - a size can show up under several different colors, but only needs one photo
+  // assignment here, not one per color it happens to appear under.
+  const uniqueSizes: string[] = [];
+  colorSizeVariants.forEach((v) => {
+    const size = (v.size ?? '').trim();
+    if (size && !uniqueSizes.includes(size)) uniqueSizes.push(size);
+  });
 
   // Grouped by color, in first-appearance order, so bulk-generated colors don't reshuffle as
   // their rows are edited. Variants with no color (a plain size-only product, or one mid-edit)
@@ -244,6 +257,39 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
             </View>
           );
         })}
+
+        {/* One photo per distinct size, independent of which color(s) it appears under - mirrors
+            the per-color photo picker above, but keyed by size instead. Picking that size on the
+            product screen jumps the gallery to it, same as a color's own assigned photo does. */}
+        {uniqueSizes.length > 0 && (
+          <View style={styles.colorCard}>
+            <Text style={styles.photoLabel}>Photo per size</Text>
+            {images.length > 0 ? (
+              uniqueSizes.map((size) => (
+                <View key={size} style={{ marginBottom: 10 }}>
+                  <Text style={[styles.photoLabel, { marginBottom: 6 }]}>{size}</Text>
+                  <View style={styles.photoRow}>
+                    {images.map((url) => {
+                      const isSelected = sizeImages[size] === url;
+                      return (
+                        <TouchableOpacity key={url} onPress={() => setSizeImage(size, url)} style={[styles.photoThumbWrap, isSelected && styles.photoThumbSelected]}>
+                          <Image source={{ uri: url }} style={styles.photoThumb} />
+                          {isSelected && (
+                            <View style={styles.photoCheckOverlay}>
+                              <Check size={16} color={colors.white} strokeWidth={3} />
+                            </View>
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))
+            ) : (
+              <Text style={styles.noImagesHint}>Upload product images above to assign one to a size.</Text>
+            )}
+          </View>
+        )}
 
         {/* Variants with no color set - a plain size-only product, or a row still being filled in.
             "Add size" is the counterpart to "Add color" below, for a product that varies by size
