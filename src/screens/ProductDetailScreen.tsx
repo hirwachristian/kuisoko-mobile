@@ -403,18 +403,32 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   };
 
   // Ports frontend/pages/ProductDetail.tsx's gallery swipe: images and videos share one ordered
-  // sequence (images first, then videos) so "next"/"previous" means the same thing across both,
-  // with wraparound at either end - same as the website's goToMediaIndex/handleGalleryTouchEnd.
-  const mediaCount = displayImages.length + (product.videoUrls?.length ?? 0);
-  const activeMediaIndex = activeVideoIndex !== null ? displayImages.length + activeVideoIndex : activeImage;
+  // sequence for the strip and swipe navigation - normally every image (thumbnail-first, see
+  // displayImages above) followed by every video, but a starred VIDEO thumbnail leads the whole
+  // sequence instead, so it visually opens first exactly like a starred image does.
+  type MediaItem = { type: 'image'; url: string; imgIndex: number } | { type: 'video'; url: string; videoIndex: number };
+  const videoUrls = product.videoUrls ?? [];
+  const mediaItems: MediaItem[] = (() => {
+    const imageItems: MediaItem[] = displayImages.map((url, imgIndex) => ({ type: 'image', url, imgIndex }));
+    const videoItems: MediaItem[] = videoUrls.map((url, videoIndex) => ({ type: 'video', url, videoIndex }));
+    if (explicitThumbnailVideoIndex < 0) return [...imageItems, ...videoItems];
+    const thumbVideoItem = videoItems[explicitThumbnailVideoIndex];
+    const restVideoItems = videoItems.filter((_, i) => i !== explicitThumbnailVideoIndex);
+    return [thumbVideoItem, ...imageItems, ...restVideoItems];
+  })();
+  const mediaCount = mediaItems.length;
+  const activeMediaIndex = mediaItems.findIndex((item) =>
+    item.type === 'image' ? activeVideoIndex === null && item.imgIndex === activeImage : activeVideoIndex === item.videoIndex
+  );
   const goToMediaIndex = (index: number) => {
     if (mediaCount === 0) return;
     const wrapped = ((index % mediaCount) + mediaCount) % mediaCount;
-    if (wrapped < displayImages.length) {
-      setActiveImage(wrapped);
+    const item = mediaItems[wrapped];
+    if (item.type === 'image') {
+      setActiveImage(item.imgIndex);
       setActiveVideoIndex(null);
     } else {
-      setActiveVideoIndex(wrapped - displayImages.length);
+      setActiveVideoIndex(item.videoIndex);
     }
   };
   // Admin-set name/description override for whichever photo is currently on screen, if any -
@@ -477,23 +491,24 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
         </View>
       )}
 
-      {(displayImages.length > 1 || (product.videoUrls?.length ?? 0) > 0) && (
+      {(displayImages.length > 1 || videoUrls.length > 0) && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbnailRow} contentContainerStyle={{ gap: 8 }}>
-          {displayImages.map((img, i) => (
-            <TouchableOpacity key={img} style={styles.thumbnailWrap} onPress={() => { setActiveImage(i); setActiveVideoIndex(null); }}>
-              <Image
-                source={{ uri: img }}
-                style={[styles.thumbnail, activeVideoIndex === null && activeImage === i ? styles.thumbnailActive : styles.thumbnailInactive]}
-              />
-            </TouchableOpacity>
-          ))}
-          {(product.videoUrls ?? []).map((videoUrl, i) => (
-            <TouchableOpacity key={videoUrl} onPress={() => setActiveVideoIndex(i)}>
-              <View style={[styles.thumbnail, styles.videoThumbnail, activeVideoIndex === i ? styles.thumbnailActive : styles.thumbnailInactive]}>
-                <Play size={20} color={colors.white} fill={colors.white} />
-              </View>
-            </TouchableOpacity>
-          ))}
+          {mediaItems.map((item) =>
+            item.type === 'image' ? (
+              <TouchableOpacity key={`img-${item.imgIndex}`} style={styles.thumbnailWrap} onPress={() => { setActiveImage(item.imgIndex); setActiveVideoIndex(null); }}>
+                <Image
+                  source={{ uri: item.url }}
+                  style={[styles.thumbnail, activeVideoIndex === null && activeImage === item.imgIndex ? styles.thumbnailActive : styles.thumbnailInactive]}
+                />
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity key={`video-${item.videoIndex}`} onPress={() => setActiveVideoIndex(item.videoIndex)}>
+                <View style={[styles.thumbnail, styles.videoThumbnail, activeVideoIndex === item.videoIndex ? styles.thumbnailActive : styles.thumbnailInactive]}>
+                  <Play size={20} color={colors.white} fill={colors.white} />
+                </View>
+              </TouchableOpacity>
+            )
+          )}
         </ScrollView>
       )}
 
