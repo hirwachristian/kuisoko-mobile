@@ -19,9 +19,10 @@ interface AdminVariantManagerProps {
   /** Maps a variant color to one of `images` - see Product.colorImages. */
   colorImages: Record<string, string>;
   onColorImagesChange: (colorImages: Record<string, string>) => void;
-  /** Same idea, keyed by size instead of color - see Product.sizeImages. */
-  sizeImages: Record<string, string>;
-  onSizeImagesChange: (sizeImages: Record<string, string>) => void;
+  /** Same idea, keyed by size instead of color, but a size can point at more than one photo
+   * (unlike a color) - see Product.sizeImages. */
+  sizeImages: Record<string, string[]>;
+  onSizeImagesChange: (sizeImages: Record<string, string[]>) => void;
   /** The product's own overall stock count - variant stock is a breakdown of it, so it can never
    * add up to more than this. */
   productStock: number;
@@ -101,21 +102,19 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
   };
 
   const setColorImage = (color: string, url: string) => onColorImagesChange({ ...colorImages, [color]: url });
-  const setSizeImage = (size: string, url: string) => onSizeImagesChange({ ...sizeImages, [size]: url });
-  const clearSizeImage = (size: string) => {
-    const rest = { ...sizeImages };
-    delete rest[size];
-    onSizeImagesChange(rest);
-  };
 
-  // Checking a size's box for this photo assigns it (replacing whatever other photo that size
-  // was checked under, if any - a size only ever has one photo); unchecking clears it. A single
-  // photo can have any number of its size boxes checked at once.
+  // A size's checkbox toggles independently on every photo - checking it here never affects
+  // whether it's also checked on some other photo, and one photo can likewise have any number of
+  // its size boxes checked at once. Both directions are genuinely many-to-many.
   const toggleSizeForImage = (size: string, url: string) => {
-    if (sizeImages[size] === url) {
-      clearSizeImage(size);
+    const current = sizeImages[size] ?? [];
+    const next = current.includes(url) ? current.filter((u) => u !== url) : [...current, url];
+    if (next.length === 0) {
+      const rest = { ...sizeImages };
+      delete rest[size];
+      onSizeImagesChange(rest);
     } else {
-      setSizeImage(size, url);
+      onSizeImagesChange({ ...sizeImages, [size]: next });
     }
   };
 
@@ -132,6 +131,11 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     const size = (v.size ?? '').trim();
     if (size && !uniqueSizes.includes(size)) uniqueSizes.push(size);
   });
+
+  // Total stock for a size across every color/row it appears under - shown next to its checkbox
+  // below purely for reference while assigning photos, not something edited from here.
+  const stockForSize = (size: string) =>
+    colorSizeVariants.filter((v) => v.size === size).reduce((sum, v) => sum + (v.stock || 0), 0);
 
   // Grouped by color, in first-appearance order, so bulk-generated colors don't reshuffle as
   // their rows are edited. Variants with no color (a plain size-only product, or one mid-edit)
@@ -274,19 +278,18 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
           );
         })}
 
-        {/* One photo per distinct size, independent of which color(s) it appears under - mirrors
-            the per-color photo picker above, but keyed by size instead. Picking that size on the
-            product screen jumps the gallery to it, same as a color's own assigned photo does. Laid
-            out photo-first (each photo on the left, every size as a checkbox on its right) so one
-            photo can be checked for several sizes at once - e.g. a single size-chart photo
-            covering S, M and L - rather than assigning one size at a time. A size can only ever be
-            checked under one photo though (checking it here unchecks it wherever it was before),
-            since that's still just one photo per size underneath. */}
+        {/* One or more photos per distinct size, independent of which color(s) it appears under -
+            mirrors the per-color photo picker above, but keyed by size instead. Picking that size
+            on the product screen jumps the gallery to it, same as a color's own assigned photo
+            does. Laid out photo-first (each photo on the left, every size as a checkbox on its
+            right) so one photo can be checked for several sizes at once - e.g. a single
+            size-chart photo covering S, M and L - and a size can likewise be checked on more than
+            one photo, fully independent in both directions. */}
         {uniqueSizes.length > 0 && (
           <View style={styles.colorCard}>
             <Text style={styles.photoLabel}>Photo per size</Text>
             <Text style={styles.noImagesHint}>
-              For each photo, check off every size it should represent - one photo can stand for more than one size.
+              For each photo, check off every size it should represent - a photo can stand for more than one size, and a size can appear on more than one photo.
             </Text>
             {images.length > 0 ? (
               <View style={{ marginTop: 10, gap: 10 }}>
@@ -295,13 +298,13 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
                     <Image source={{ uri: url }} style={styles.sizePhotoThumb} />
                     <View style={styles.sizeCheckboxWrap}>
                       {uniqueSizes.map((size) => {
-                        const checked = sizeImages[size] === url;
+                        const checked = (sizeImages[size] ?? []).includes(url);
                         return (
                           <TouchableOpacity key={size} style={styles.sizeCheckboxRow} onPress={() => toggleSizeForImage(size, url)}>
                             <View style={[styles.sizeCheckbox, checked && styles.sizeCheckboxChecked]}>
                               {checked && <Check size={12} color={colors.white} strokeWidth={3} />}
                             </View>
-                            <Text style={styles.sizeCheckboxLabel}>{size}</Text>
+                            <Text style={styles.sizeCheckboxLabel}>{size} ({stockForSize(size)})</Text>
                           </TouchableOpacity>
                         );
                       })}

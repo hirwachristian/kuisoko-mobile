@@ -48,8 +48,9 @@ export interface Product {
    * images[0] regardless of which photo was on screen. */
   isSingleProduct?: boolean;
   colorImages?: Record<string, string>;
-  /** Same idea as colorImages, but keyed by size instead of color. */
-  sizeImages?: Record<string, string>;
+  /** Same idea as colorImages, but keyed by size instead of color, and a size can point at more
+   * than one photo - each entry is the list of photos checked for that size. */
+  sizeImages?: Record<string, string[]>;
   /** Per-image name/description override, keyed by image URL (one of `images`) - both optional.
    * Falls back to this product's own name/description wherever an image has no entry here. */
   imageDetails?: Record<string, { name?: string; description?: string }>;

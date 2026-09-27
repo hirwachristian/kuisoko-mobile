@@ -46,7 +46,7 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
   const [videoUrls, setVideoUrls] = useState<string[]>([]);
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [colorImages, setColorImages] = useState<Record<string, string>>({});
-  const [sizeImages, setSizeImages] = useState<Record<string, string>>({});
+  const [sizeImages, setSizeImages] = useState<Record<string, string[]>>({});
   const [imageDetails, setImageDetails] = useState<Record<string, { name?: string; description?: string }>>({});
   const [isLoading, setIsLoading] = useState(isEditing);
   const [isSaving, setIsSaving] = useState(false);
