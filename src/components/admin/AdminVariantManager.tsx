@@ -38,15 +38,31 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     setSelectedBulkColors((prev) => (prev.includes(color) ? prev.filter((c) => c !== color) : [...prev, color]));
   };
 
+  // Generates whichever combination the admin actually filled in: both colors and sizes (the
+  // full color x size cross product), colors only (one variant per color, no size dimension), or
+  // sizes only (one variant per size, no color dimension - falls into the "Sizes without a color"
+  // bucket below, same as a manually-added size-only row). Previously this required BOTH to be
+  // filled in (an explicit early return otherwise), so a product that only varies by color, or
+  // only by size, couldn't use the bulk generator at all.
   const generateVariants = () => {
     const sizes = bulkSizes.split(',').map((s) => s.trim()).filter((s) => s !== '');
-    if (selectedBulkColors.length === 0 || sizes.length === 0) return;
+    if (selectedBulkColors.length === 0 && sizes.length === 0) return;
     const generated: ProductVariant[] = [];
-    selectedBulkColors.forEach((color) => {
-      sizes.forEach((size) => {
-        generated.push({ id: newId(), sku: `${color}-${size}-${Date.now()}`, color, size, price: 0, stock: 0 });
+    if (selectedBulkColors.length > 0 && sizes.length > 0) {
+      selectedBulkColors.forEach((color) => {
+        sizes.forEach((size) => {
+          generated.push({ id: newId(), sku: `${color}-${size}-${Date.now()}`, color, size, price: 0, stock: 0 });
+        });
       });
-    });
+    } else if (selectedBulkColors.length > 0) {
+      selectedBulkColors.forEach((color) => {
+        generated.push({ id: newId(), sku: `${color}-${Date.now()}`, color, size: '', price: 0, stock: 0 });
+      });
+    } else {
+      sizes.forEach((size) => {
+        generated.push({ id: newId(), sku: `${size}-${Date.now()}`, color: '', size, price: 0, stock: 0 });
+      });
+    }
     onChange([...variants, ...generated]);
     setSelectedBulkColors([]);
     setBulkSizes('');
@@ -117,7 +133,10 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
           <Wand2 size={15} color={colors.emerald800} />
           <Text style={styles.bulkTitle}>Bulk Generate Variants</Text>
         </View>
-        <Text style={styles.bulkLabel}>Select Colors</Text>
+        <Text style={styles.bulkHint}>
+          Fill in both to generate every color+size combination, or just one side for a product that only varies by color, or only by size.
+        </Text>
+        <Text style={styles.bulkLabel}>Select Colors (optional)</Text>
         <View style={styles.chipRow}>
           {AVAILABLE_COLORS.map((color) => {
             const selected = selectedBulkColors.includes(color);
@@ -128,12 +147,12 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
             );
           })}
         </View>
-        <Text style={styles.bulkLabel}>Sizes (comma separated: S, M, L or 40, 41)</Text>
+        <Text style={styles.bulkLabel}>Sizes (optional - comma separated: S, M, L or 40, 41)</Text>
         <TextField value={bulkSizes} onChangeText={setBulkSizes} placeholder="e.g., S, M, L" autoCapitalize="characters" />
         <Button
           label="Generate Variants"
           onPress={generateVariants}
-          disabled={selectedBulkColors.length === 0 || !bulkSizes.trim()}
+          disabled={selectedBulkColors.length === 0 && !bulkSizes.trim()}
           style={{ marginTop: 12 }}
         />
       </View>
@@ -268,6 +287,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   },
   bulkHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
   bulkTitle: { fontSize: 13, fontWeight: '800', color: colors.emerald800 },
+  bulkHint: { fontSize: 11.5, color: colors.emerald800, lineHeight: 15, marginBottom: 4 },
   bulkLabel: { fontSize: 11.5, fontWeight: '700', color: colors.emerald800, marginBottom: 6, marginTop: 8 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   colorChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.emerald100 },
