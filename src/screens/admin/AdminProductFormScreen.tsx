@@ -184,7 +184,10 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
     }
   };
 
-  const removeVideo = (url: string) => setVideoUrls((prev) => prev.filter((v) => v !== url));
+  const removeVideo = (url: string) => {
+    setVideoUrls((prev) => prev.filter((v) => v !== url));
+    setThumbnailImages((prev) => prev.filter((u) => u !== url));
+  };
 
   const removeImage = (url: string) => {
     setImages((prev) => prev.filter((i) => i !== url));
@@ -331,16 +334,25 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
       </View>
 
       <SectionTitle style={{ marginTop: 20 }}>Videos</SectionTitle>
+      {videoUrls.length > 0 && (
+        <Text style={styles.variantHint}>Tap the star on a video to open the product on it first instead of a photo - Add to Cart/Buy Now stay hidden while it's playing, same as a starred cover photo.</Text>
+      )}
       <Card>
-        {videoUrls.map((url) => (
-          <View key={url} style={styles.videoRow}>
-            <View style={styles.videoIconWrap}><Play size={16} color={colors.white} fill={colors.white} /></View>
-            <Text style={styles.videoUrlText} numberOfLines={1}>{url.split('/').pop()}</Text>
-            <TouchableOpacity onPress={() => removeVideo(url)} style={styles.variantRemove}>
-              <X size={16} color={colors.rose500} />
-            </TouchableOpacity>
-          </View>
-        ))}
+        {videoUrls.map((url) => {
+          const isThumbnail = thumbnailImages.includes(url);
+          return (
+            <View key={url} style={styles.videoRow}>
+              <View style={styles.videoIconWrap}><Play size={16} color={colors.white} fill={colors.white} /></View>
+              <Text style={styles.videoUrlText} numberOfLines={1}>{url.split('/').pop()}</Text>
+              <TouchableOpacity onPress={() => toggleThumbnailImage(url)} style={styles.variantRemove}>
+                <Star size={16} color={isThumbnail ? colors.amber800 : colors.slate400} fill={isThumbnail ? colors.amber800 : 'none'} />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => removeVideo(url)} style={styles.variantRemove}>
+                <X size={16} color={colors.rose500} />
+              </TouchableOpacity>
+            </View>
+          );
+        })}
         <Button
           label={isUploadingVideo ? 'Uploading...' : 'Add Video'}
           variant="secondary"

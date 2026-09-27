@@ -106,9 +106,17 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
       apiFetch<{ product: Product }>(`/products/${productId}`).then(({ product: p }) => {
         setProduct(p);
         navigation.setOptions({ title: p.name });
-        // The gallery itself (displayImages, below) already puts a starred thumbnail first, so
-        // opening on index 0 is always correct here regardless of what's starred.
-        setActiveImage(0);
+        // The gallery itself (displayImages, below) already puts a starred image thumbnail first,
+        // so index 0 is always correct for that case - but a starred VIDEO isn't reachable through
+        // that reordering (it lives in its own gallery slot), so it's jumped to explicitly here.
+        // Matches frontend/pages/ProductDetail.tsx.
+        const thumb = p.thumbnailImages && p.thumbnailImages.length > 0 ? p.thumbnailImages[0] : undefined;
+        const videoIdx = thumb ? (p.videoUrls ?? []).indexOf(thumb) : -1;
+        if (videoIdx >= 0) {
+          setActiveVideoIndex(videoIdx);
+        } else {
+          setActiveImage(0);
+        }
       }),
       apiFetch<{ products: Product[] }>('/products').then(({ products }) => setAllProducts(products)),
       fetchAlsoBought(productId).then(({ products }) => setAlsoBought(products)).catch(() => setAlsoBought([])),
@@ -194,12 +202,19 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   // still has per-photo stock (AdminImageStockManager) - the gallery itself is the picker, so
   // whichever photo is currently on screen (`currentImage`) IS the selection.
   const currentImage = displayImages[activeImage];
+  // A starred video isn't part of `displayImages` above (it lives in its own gallery slot), so
+  // whether the thumbnail IS a video is tracked separately - the `load()` effect above jumps
+  // straight to it via this same index.
+  const explicitThumbnailVideoIndex = explicitThumbnail ? (product.videoUrls ?? []).indexOf(explicitThumbnail) : -1;
 
   // The thumbnail slide is a cover shot for the card/listing, not itself a specific item to buy -
-  // Add to Cart/Buy Now stay hidden while it's on screen and reappear the moment the shopper
-  // swipes to any other photo. Only ever true for a deliberately-starred thumbnail, never for the
-  // plain "first photo" every other product opens on.
-  const isViewingThumbnailOnly = !!explicitThumbnail && currentImage === explicitThumbnail;
+  // Add to Cart/Buy Now stay hidden while it's on screen (whether it's this starred photo or a
+  // starred video) and reappear the moment the shopper swipes to any other photo. Only ever true
+  // for a deliberately-starred thumbnail, never for the plain "first photo" every other product
+  // opens on.
+  const isViewingThumbnailOnly =
+    (!!explicitThumbnail && activeVideoIndex === null && currentImage === explicitThumbnail) ||
+    (explicitThumbnailVideoIndex >= 0 && activeVideoIndex === explicitThumbnailVideoIndex);
   // Per-image stock is "instead of" color/size (AdminImageStockManager's own framing) - a product
   // is meant to use exactly one of the two systems. If real color/size variants exist (derived the
   // same way availableColors/availableSizes above already do), any stray/leftover image-stock rows
@@ -562,9 +577,7 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
           </>
         )}
 
-        {isViewingThumbnailOnly ? (
-          <Text style={styles.thumbnailCoverHint}>{t('detail_thumbnail_cover_hint')}</Text>
-        ) : (
+        {!isViewingThumbnailOnly && (
           <>
             {!isOutOfStock && (
               <View style={styles.quantityStepperWrap}>
@@ -838,7 +851,6 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   imageCaption: { paddingHorizontal: 16, marginTop: 8, marginBottom: 4 },
   imageCaptionName: { fontSize: 13.5, fontWeight: '800', color: colors.slate900 },
   imageCaptionDescription: { fontSize: 12, color: colors.slate600, marginTop: 2 },
-  thumbnailCoverHint: { fontSize: 13, fontStyle: 'italic', color: colors.slate600 },
   thumbnailRow: { paddingHorizontal: 12, marginBottom: 8 },
   thumbnailWrap: { alignItems: 'center', gap: 3 },
   thumbnail: { width: 64, height: 64, borderRadius: 14, backgroundColor: colors.slate100, borderWidth: 2 },

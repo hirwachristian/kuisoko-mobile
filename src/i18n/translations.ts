@@ -33,7 +33,6 @@ export const translations: Record<Language, Record<string, string>> = {
     detail_reviews: 'Reviews',
     detail_select_color_size: 'Please select color and size',
     detail_photo_out_of_stock: 'This photo is out of stock - pick another one.',
-    detail_thumbnail_cover_hint: 'This is the cover photo - slide to a specific photo to buy it.',
 
     auth_welcome_back: 'Welcome back!',
     auth_sign_in_subtitle: 'Sign in to your account below.',
@@ -287,7 +286,6 @@ export const translations: Record<Language, Record<string, string>> = {
     detail_reviews: 'Ibitekerezo',
     detail_select_color_size: 'Nyamuneka hitamo ibara n\'ingano',
     detail_photo_out_of_stock: 'Iyi foto nta bihari - hitamo indi.',
-    detail_thumbnail_cover_hint: 'Iyi ni foto y\'ikirango - jya kuri indi foto kugira ngo uyigure.',
 
     auth_welcome_back: 'Murakaza neza!',
     auth_sign_in_subtitle: 'Injira kuri konti yawe hepfo.',
