@@ -81,10 +81,9 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | undefined>(undefined);
   const [selectedSize, setSelectedSize] = useState<string | undefined>(undefined);
-  // Only meaningful for a size with no color at all AND more than one photo checked for it (see
-  // AdminVariantManager's "Photo per size") - each photo is then its own independently-stocked
-  // row, so the shopper must also pick which one, the same way they'd pick a color.
-  const [selectedSizePhoto, setSelectedSizePhoto] = useState<string | undefined>(undefined);
+  // Only meaningful for a per-image-stock photo that has one or more sizes checked for it - which
+  // of those sizes the shopper picked, scoped to whichever photo is currently on screen.
+  const [selectedImageSize, setSelectedImageSize] = useState<string | undefined>(undefined);
   const [quantity, setQuantity] = useState(1);
   const [reviewRating, setReviewRating] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
@@ -103,7 +102,7 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   const load = useCallback(() => {
     setSelectedColor(undefined);
     setSelectedSize(undefined);
-    setSelectedSizePhoto(undefined);
+    setSelectedImageSize(undefined);
     setQuantity(1);
     setActiveImage(0);
     setActiveVideoIndex(null);
@@ -139,10 +138,10 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
     if (!variant || variant.stock <= 0) setSelectedSize(undefined);
   }, [selectedColor, product]);
 
-  // A stale photo pick from a previously-selected size must never carry over to a new one.
+  // A stale size pick from a previously-viewed photo must never carry over to a new one.
   useEffect(() => {
-    setSelectedSizePhoto(undefined);
-  }, [selectedSize]);
+    setSelectedImageSize(undefined);
+  }, [activeImage]);
 
   // Matches frontend/pages/ProductDetail.tsx: switching to a different color/size (or, for a
   // per-image-stock product, a different photo) resets the quantity back to 1 rather than
@@ -152,7 +151,7 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   // here, before this component's early returns above.
   useEffect(() => {
     setQuantity(1);
-  }, [selectedColor, selectedSize, product?.variants?.some((v) => v.imageUrl) ? product.images[activeImage] : null]);
+  }, [selectedColor, selectedSize, product?.variants?.some((v) => v.imageUrl) ? product.images[activeImage] : null, selectedImageSize]);
 
   if (loadError) {
     return (
@@ -170,28 +169,24 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
     );
   }
 
-  const availableColors = [...new Set(product.variants.map((v) => v.color).filter(Boolean))] as string[];
-  const availableSizes = [...new Set(product.variants.map((v) => v.size).filter(Boolean))] as string[];
+  // A variant with its own imageUrl belongs to the per-image-stock world below (whether it's a
+  // photo's own base row, or one of its sizes) - never a real color/size dimension here, the same
+  // way AdminVariantManager no longer treats such a row as its own to manage.
+  const colorSizeVariants = product.variants.filter((v) => (v.color || v.size) && !v.imageUrl);
+  const availableColors = [...new Set(colorSizeVariants.map((v) => v.color).filter(Boolean))] as string[];
+  const availableSizes = [...new Set(colorSizeVariants.map((v) => v.size).filter(Boolean))] as string[];
 
   // A color is only disabled once EVERY size it comes in is out of stock (summed across sizes) -
   // matches VariantSelector.tsx's colorStock. A size, once a color is picked, is disabled only for
   // that specific color+size combo's own stock, even if the same size has stock under another color.
-  const colorStock = (color: string) => product.variants.filter((v) => v.color === color).reduce((sum, v) => sum + v.stock, 0);
+  const colorStock = (color: string) => colorSizeVariants.filter((v) => v.color === color).reduce((sum, v) => sum + v.stock, 0);
   const isColorDisabled = (color: string) => colorStock(color) <= 0;
   const sizeVariantForSelectedColor = (size: string) =>
-    selectedColor ? product.variants.find((v) => v.color === selectedColor && v.size === size) : undefined;
-  // Every row for a bare (colorless) size - normally just one, or more than one when several
-  // photos were each given their own stock (see AdminVariantManager's "Photo per size").
-  const bareSizeVariants = (size: string) => product.variants.filter((v) => !v.color && v.size === size);
+    selectedColor ? colorSizeVariants.find((v) => v.color === selectedColor && v.size === size) : undefined;
   const isSizeDisabled = (size: string) => {
-    if (selectedColor) {
-      const variant = sizeVariantForSelectedColor(size);
-      return !variant || variant.stock <= 0;
-    }
-    // Colors exist but none is picked yet - which combo would apply isn't knowable yet, so don't
-    // disable (matches the pre-selection state elsewhere on this screen).
-    if (availableColors.length > 0) return false;
-    return bareSizeVariants(size).reduce((sum, v) => sum + v.stock, 0) <= 0;
+    if (!selectedColor) return false;
+    const variant = sizeVariantForSelectedColor(size);
+    return !variant || variant.stock <= 0;
   };
 
   // Only meaningful when the product actually has color/size variants - `!availableColors.length`
@@ -200,19 +195,8 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   // unconditionally regardless of which photo was on screen, silently bypassing imageStockVariant
   // below for price/stock everywhere it's used (display AND what's actually charged at checkout).
   const hasAnyColorOrSize = availableColors.length > 0 || availableSizes.length > 0;
-  // A bare size (no color at all) with more than one photo checked for it is really several
-  // independently-stocked rows sharing that size - the shopper must also pick which photo before
-  // a single row can be resolved, the same way picking a color narrows things down elsewhere.
-  const needsSizePhotoChoice = availableColors.length === 0 && !!selectedSize && bareSizeVariants(selectedSize).length > 1;
-  const matchedVariant = !hasAnyColorOrSize
-    ? undefined
-    : availableColors.length > 0
-    ? product.variants.find((v) => (!availableColors.length || v.color === selectedColor) && (!availableSizes.length || v.size === selectedSize))
-    : selectedSize
-    ? (() => {
-        const candidates = bareSizeVariants(selectedSize);
-        return candidates.length <= 1 ? candidates[0] : candidates.find((v) => v.imageUrl === selectedSizePhoto);
-      })()
+  const matchedVariant = hasAnyColorOrSize
+    ? colorSizeVariants.find((v) => (!availableColors.length || v.color === selectedColor) && (!availableSizes.length || v.size === selectedSize))
     : undefined;
   const requiresSelection = hasAnyColorOrSize && !matchedVariant;
 
@@ -250,7 +234,18 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   // must never affect display or purchase, so this only ever turns on when there are none.
   const hasColorSizeVariants = availableColors.length > 0 || availableSizes.length > 0;
   const hasImageStockVariants = !hasColorSizeVariants && product.variants.some((v) => v.imageUrl);
-  const imageStockVariant = hasImageStockVariants ? product.variants.find((v) => v.imageUrl === currentImage) : undefined;
+  // Every row tied to the photo currently on screen - normally just its own base row, or more than
+  // one once one or more sizes have been checked for it (each independently stocked).
+  const currentImageVariants = hasImageStockVariants ? product.variants.filter((v) => v.imageUrl === currentImage) : [];
+  const currentImageSizes = currentImageVariants.filter((v) => v.size).map((v) => v.size!);
+  // Once this photo has sizes, its own base row (no size) is a cap, not itself sellable - the
+  // shopper must pick one of its sizes instead, the same way color/size already requires a full
+  // pick before anything is purchasable.
+  const imageStockVariant = hasImageStockVariants
+    ? currentImageSizes.length > 0
+      ? currentImageVariants.find((v) => v.size === selectedImageSize)
+      : currentImageVariants.find((v) => !v.size)
+    : undefined;
 
   // A variant price of 0 means "no override - inherit the product's base price", not "free" -
   // matches the website's own convention. Some real product data also has stray 1-2 RWF variant
@@ -311,14 +306,10 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
     if (index !== -1) setActiveImage(index);
   };
 
-  // A bare size with more than one photo checked for it - picking one jumps the gallery straight
-  // to it, same as picking a color or a single-photo size already does above.
-  const handleSelectSizePhoto = (url: string) => {
-    const next = selectedSizePhoto === url ? undefined : url;
-    setSelectedSizePhoto(next);
-    if (!next) return;
-    const index = displayImages.indexOf(next);
-    if (index !== -1) setActiveImage(index);
+  // This photo has one or more sizes checked for it (AdminImageStockManager) - picking one is
+  // just a plain toggle, no gallery jump needed since it's already the photo on screen.
+  const handleSelectImageSize = (size: string) => {
+    setSelectedImageSize((prev) => (prev === size ? undefined : size));
   };
 
   // Whatever photo is actually on screen right now only counts as "the selection" when it's
@@ -327,25 +318,29 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   // product (neither), the admin's own "Single product (multiple angles)" checkbox decides:
   // checked (the default) means the photos are just views of one item, so the cart/order always
   // gets the first/main image; unchecked restores attaching whichever photo was on screen.
-  // A dual variant's own imageUrl (a bare size with more than one photo checked for it, each its
-  // own stock) is the exact photo the shopper picked - takes priority over whichever photo just
-  // happens to be on screen, in case the gallery was scrolled afterward.
-  const cartImage = matchedVariant?.imageUrl
-    ? matchedVariant.imageUrl
-    : hasColorSizeVariants || hasImageStockVariants
+  const cartImage = hasColorSizeVariants || hasImageStockVariants
     ? displayImages[activeImage]
     : (product.isSingleProduct ?? true) ? product.images[0] : displayImages[activeImage];
+  // For a per-image-stock product, the color/size sent with the order must be this specific
+  // photo's own row (color is always '', size is '' unless the shopper picked one) - not the
+  // color/size state vars above, which only ever apply to the ordinary color/size flow.
+  const orderSelectedColor = hasImageStockVariants ? imageStockVariant?.color : selectedColor;
+  const orderSelectedSize = hasImageStockVariants ? imageStockVariant?.size : selectedSize;
 
   const handleAddToCart = () => {
     if (requiresSelection) {
       Alert.alert(t('detail_select_color_size'));
       return;
     }
+    if (hasImageStockVariants && currentImageSizes.length > 0 && !selectedImageSize) {
+      Alert.alert(t('detail_select_photo_size'));
+      return;
+    }
     if (hasImageStockVariants && (!imageStockVariant || imageStockVariant.stock <= 0)) {
       Alert.alert(t('detail_photo_out_of_stock'));
       return;
     }
-    addToCart(product.id, quantity, selectedColor, selectedSize, effectivePrice, cartImage);
+    addToCart(product.id, quantity, orderSelectedColor, orderSelectedSize, effectivePrice, cartImage);
   };
 
   // Ports frontend/pages/ProductDetail.tsx's handleBuyNow exactly: it does NOT call addToCart at
@@ -355,6 +350,10 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   const handleBuyNow = () => {
     if (requiresSelection) {
       Alert.alert(t('detail_select_color_size'));
+      return;
+    }
+    if (hasImageStockVariants && currentImageSizes.length > 0 && !selectedImageSize) {
+      Alert.alert(t('detail_select_photo_size'));
       return;
     }
     if (hasImageStockVariants && (!imageStockVariant || imageStockVariant.stock <= 0)) {
@@ -368,8 +367,8 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
         image: cartImage,
         price: effectivePrice,
         quantity,
-        selectedColor,
-        selectedSize,
+        selectedColor: orderSelectedColor,
+        selectedSize: orderSelectedSize,
       },
     });
   };
@@ -644,21 +643,23 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
           </>
         )}
 
-        {needsSizePhotoChoice && selectedSize && (
+        {hasImageStockVariants && currentImageSizes.length > 0 && (
           <>
-            <Text style={styles.fieldLabel}>Choose one</Text>
+            <Text style={styles.fieldLabel}>Size</Text>
             <View style={styles.variantWrap}>
-              {bareSizeVariants(selectedSize).map((v) => {
-                const outOfStock = v.stock <= 0;
-                const selected = !!v.imageUrl && selectedSizePhoto === v.imageUrl;
+              {currentImageSizes.map((size) => {
+                const variant = currentImageVariants.find((v) => v.size === size);
+                const disabled = !variant || variant.stock <= 0;
                 return (
                   <TouchableOpacity
-                    key={v.id}
-                    disabled={outOfStock}
-                    style={[styles.sizePhotoChoice, selected && styles.sizePhotoChoiceActive, outOfStock && styles.variantChipDisabled]}
-                    onPress={() => v.imageUrl && handleSelectSizePhoto(v.imageUrl)}
+                    key={size}
+                    disabled={disabled}
+                    style={[styles.variantChip, selectedImageSize === size && styles.variantChipActive, disabled && styles.variantChipDisabled]}
+                    onPress={() => handleSelectImageSize(size)}
                   >
-                    {v.imageUrl && <Image source={{ uri: v.imageUrl }} style={styles.sizePhotoChoiceImage} />}
+                    <Text style={[styles.variantChipText, selectedImageSize === size && styles.variantChipTextActive, disabled && styles.variantChipTextDisabled]}>
+                      {size}
+                    </Text>
                   </TouchableOpacity>
                 );
               })}
@@ -963,9 +964,6 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   variantChip: { backgroundColor: colors.white, borderWidth: 2, borderColor: colors.slate100, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 },
   variantChipActive: { borderColor: colors.emerald600, backgroundColor: colors.emerald50 },
   variantChipDisabled: { opacity: 0.4 },
-  sizePhotoChoice: { width: 56, height: 56, borderRadius: 12, borderWidth: 2, borderColor: colors.slate100, overflow: 'hidden', backgroundColor: colors.white },
-  sizePhotoChoiceActive: { borderColor: colors.emerald600 },
-  sizePhotoChoiceImage: { width: '100%', height: '100%' },
   variantChipText: { fontSize: 12, fontWeight: '700', color: colors.slate700 },
   variantChipTextActive: { color: colors.accentText },
   variantChipTextDisabled: { textDecorationLine: 'line-through' },
