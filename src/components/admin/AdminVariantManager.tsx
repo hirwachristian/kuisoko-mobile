@@ -140,10 +140,12 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     }
   };
 
-  // Image-stock rows (see AdminImageStockManager) share this same flat array but don't belong
-  // here at all - without this filter they'd fall into the "no color" bucket below and render as
-  // a bogus empty size/price/stock row.
-  const colorSizeVariants = variants.filter((v) => !v.imageUrl);
+  // Pure per-image-stock rows (see AdminImageStockManager - imageUrl set, no color, no size) share
+  // this same flat array but don't belong here at all. A row with a color and/or size DOES belong
+  // here even if it also carries its own imageUrl (a solo size with more than one photo, each
+  // independently stocked - see togglePhotoForSize below) - that's just an attribute of the row,
+  // not a sign it belongs to the unrelated per-image-stock system.
+  const colorSizeVariants = variants.filter((v) => (v.color ?? '').trim() || (v.size ?? '').trim());
 
   // Every distinct size across ALL variants (whichever color, or none at all), in first-appearance
   // order - a size can show up under several different colors, but only needs one photo
@@ -159,14 +161,41 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
   const stockForSize = (size: string) =>
     colorSizeVariants.filter((v) => v.size === size).reduce((sum, v) => sum + (v.stock || 0), 0);
 
-  // A size's stock can only be edited directly from here when it's unambiguous - i.e. it belongs
-  // to exactly one variant row and that row has no color. A size split across colors has no single
-  // number to edit here; its stock stays edited on those rows above, and this just shows their
-  // combined total for reference instead.
-  const soloSizeVariant = (size: string): ProductVariant | undefined => {
-    const rows = colorSizeVariants.filter((v) => (v.size ?? '').trim() === size);
-    if (rows.length !== 1 || (rows[0].color ?? '').trim()) return undefined;
-    return rows[0];
+  // True when a size has no color association at all - only such a size can have each of its
+  // checked photos independently stocked (splitting stock per photo AND per color at once isn't
+  // supported). A size split across colors keeps one shared photo and one combined stock number,
+  // shown read-only below; its stock stays edited on the rows above.
+  const isSoloSize = (size: string) => colorSizeVariants.filter((v) => (v.size ?? '').trim() === size).every((v) => !(v.color ?? '').trim());
+
+  // Every row for a solo size - normally just one, or more than one once a second (or later)
+  // photo has been checked for it, each with its own stock.
+  const soloVariantsForSize = (size: string) => colorSizeVariants.filter((v) => !(v.color ?? '').trim() && (v.size ?? '').trim() === size);
+
+  // Checking a photo for a solo size creates (or tags) its own stock-bearing row - unlike a
+  // colored size's checkbox, which only ever toggles which of `sizeImages` a size points at for
+  // display, with one shared stock number regardless of how many photos are checked. The first
+  // photo checked just tags whatever bare (no-photo-yet) row already exists, preserving its
+  // stock; unchecking it goes back to bare rather than deleting the row, for the same reason. A
+  // second (or later) photo always gets a brand new row, since it's now a genuinely separate
+  // stock line, not just another name for the same one - and unchecking one of several removes
+  // only that row.
+  const togglePhotoForSize = (size: string, url: string) => {
+    const matches = soloVariantsForSize(size);
+    const existing = matches.find((v) => v.imageUrl === url);
+    if (existing) {
+      if (matches.length === 1) {
+        onChange(variants.map((v) => (v.id === existing.id ? { ...v, imageUrl: undefined } : v)));
+      } else {
+        onChange(variants.filter((v) => v.id !== existing.id));
+      }
+      return;
+    }
+    const bare = matches.find((v) => !v.imageUrl);
+    if (bare) {
+      onChange(variants.map((v) => (v.id === bare.id ? { ...v, imageUrl: url } : v)));
+    } else {
+      onChange([...variants, { id: newId(), sku: '', color: '', size, imageUrl: url, price: 0, stock: 0 }]);
+    }
   };
 
   // Grouped by color, in first-appearance order, so bulk-generated colors don't reshuffle as
@@ -338,28 +367,45 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
             Its stock counts toward this product's total stock ({productStock}) - currently {totalVariantStock} allocated across every size and color, same as the colored rows above.
           </Text>
 
-          {/* A size's stock is one number belonging to the size itself, not to any photo it's
-              checked on - shown exactly once here, separately from the per-photo checkboxes below,
-              so editing it can never look like it "spread" from one photo to another (it's the
-              same number wherever it's shown, because it's the same size). */}
+          {/* A colored size's stock is one shared number belonging to the size itself, not to any
+              photo it's checked on - shown once here, separately from its plain checkboxes below.
+              A solo size with just one photo (or none yet) works the same way. A solo size with
+              more than one photo is different on purpose now: each photo is its own stock-bearing
+              item, so there's no single number to show here - it's edited per photo in the grid
+              below instead. */}
           {uniqueSizes.length > 0 && (
             <View style={styles.sizeStockStrip}>
               {uniqueSizes.map((size) => {
-                const solo = soloSizeVariant(size);
-                return (
-                  <View key={size} style={styles.sizeStockStripRow}>
-                    <Text style={styles.sizeCheckboxLabel}>{size} stock:</Text>
-                    {solo ? (
+                if (isSoloSize(size)) {
+                  const rows = soloVariantsForSize(size);
+                  if (rows.length > 1) {
+                    const total = rows.reduce((sum, v) => sum + (v.stock || 0), 0);
+                    return (
+                      <View key={size} style={styles.sizeStockStripRow}>
+                        <Text style={styles.sizeCheckboxLabel}>{size}:</Text>
+                        <Text style={styles.noImagesHint}>{total} total - stock set per photo below</Text>
+                      </View>
+                    );
+                  }
+                  const v = rows[0];
+                  if (!v) return null;
+                  return (
+                    <View key={size} style={styles.sizeStockStripRow}>
+                      <Text style={styles.sizeCheckboxLabel}>{size} stock:</Text>
                       <TextField
                         style={styles.sizeStockInput}
-                        value={solo.stock ? String(solo.stock) : ''}
-                        onChangeText={(t) => updateVariant(solo.id, { stock: Number(t) || 0 })}
+                        value={v.stock ? String(v.stock) : ''}
+                        onChangeText={(t) => updateVariant(v.id, { stock: Number(t) || 0 })}
                         placeholder="0"
                         keyboardType="numeric"
                       />
-                    ) : (
-                      <Text style={styles.noImagesHint}>{stockForSize(size)} (split across colors above)</Text>
-                    )}
+                    </View>
+                  );
+                }
+                return (
+                  <View key={size} style={styles.sizeStockStripRow}>
+                    <Text style={styles.sizeCheckboxLabel}>{size} stock:</Text>
+                    <Text style={styles.noImagesHint}>{stockForSize(size)} (split across colors above)</Text>
                   </View>
                 );
               })}
@@ -374,6 +420,31 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
                     <Image source={{ uri: url }} style={styles.sizePhotoThumb} />
                     <View style={styles.sizeCheckboxWrap}>
                       {uniqueSizes.map((size) => {
+                        if (isSoloSize(size)) {
+                          const rows = soloVariantsForSize(size);
+                          const variant = rows.find((v) => v.imageUrl === url);
+                          const checked = !!variant;
+                          const showInlineStock = checked && rows.length > 1 && variant;
+                          return (
+                            <View key={size} style={styles.sizeCheckboxRow}>
+                              <TouchableOpacity style={styles.sizeCheckboxTouchable} onPress={() => togglePhotoForSize(size, url)}>
+                                <View style={[styles.sizeCheckbox, checked && styles.sizeCheckboxChecked]}>
+                                  {checked && <Check size={12} color={colors.white} strokeWidth={3} />}
+                                </View>
+                                <Text style={styles.sizeCheckboxLabel}>{size}</Text>
+                              </TouchableOpacity>
+                              {showInlineStock && variant && (
+                                <TextField
+                                  style={styles.sizeStockInput}
+                                  value={variant.stock ? String(variant.stock) : ''}
+                                  onChangeText={(t) => updateVariant(variant.id, { stock: Number(t) || 0 })}
+                                  placeholder="0"
+                                  keyboardType="numeric"
+                                />
+                              )}
+                            </View>
+                          );
+                        }
                         const checked = (sizeImages[size] ?? []).includes(url);
                         return (
                           <TouchableOpacity key={size} style={styles.sizeCheckboxRow} onPress={() => toggleSizeForImage(size, url)}>
@@ -471,6 +542,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   sizePhotoThumb: { width: 56, height: 56, borderRadius: 10, backgroundColor: colors.white },
   sizeCheckboxWrap: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignContent: 'flex-start' },
   sizeCheckboxRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sizeCheckboxTouchable: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sizeCheckbox: { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: colors.slate200, alignItems: 'center', justifyContent: 'center' },
   sizeCheckboxChecked: { backgroundColor: colors.accentText, borderColor: colors.accentText },
   sizeCheckboxLabel: { fontSize: 12, fontWeight: '700', color: colors.slate700 },
