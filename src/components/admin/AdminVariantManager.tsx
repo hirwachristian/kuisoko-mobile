@@ -338,6 +338,34 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
             Its stock counts toward this product's total stock ({productStock}) - currently {totalVariantStock} allocated across every size and color, same as the colored rows above.
           </Text>
 
+          {/* A size's stock is one number belonging to the size itself, not to any photo it's
+              checked on - shown exactly once here, separately from the per-photo checkboxes below,
+              so editing it can never look like it "spread" from one photo to another (it's the
+              same number wherever it's shown, because it's the same size). */}
+          {uniqueSizes.length > 0 && (
+            <View style={styles.sizeStockStrip}>
+              {uniqueSizes.map((size) => {
+                const solo = soloSizeVariant(size);
+                return (
+                  <View key={size} style={styles.sizeStockStripRow}>
+                    <Text style={styles.sizeCheckboxLabel}>{size} stock:</Text>
+                    {solo ? (
+                      <TextField
+                        style={styles.sizeStockInput}
+                        value={solo.stock ? String(solo.stock) : ''}
+                        onChangeText={(t) => updateVariant(solo.id, { stock: Number(t) || 0 })}
+                        placeholder="0"
+                        keyboardType="numeric"
+                      />
+                    ) : (
+                      <Text style={styles.noImagesHint}>{stockForSize(size)} (split across colors above)</Text>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          )}
+
           {uniqueSizes.length > 0 && (
             images.length > 0 ? (
               <View style={{ marginTop: 10, gap: 10 }}>
@@ -347,27 +375,13 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
                     <View style={styles.sizeCheckboxWrap}>
                       {uniqueSizes.map((size) => {
                         const checked = (sizeImages[size] ?? []).includes(url);
-                        const solo = soloSizeVariant(size);
                         return (
-                          <View key={size} style={styles.sizeCheckboxRow}>
-                            <TouchableOpacity style={styles.sizeCheckboxTouchable} onPress={() => toggleSizeForImage(size, url)}>
-                              <View style={[styles.sizeCheckbox, checked && styles.sizeCheckboxChecked]}>
-                                {checked && <Check size={12} color={colors.white} strokeWidth={3} />}
-                              </View>
-                              <Text style={styles.sizeCheckboxLabel}>{size}</Text>
-                            </TouchableOpacity>
-                            {solo ? (
-                              <TextField
-                                style={styles.sizeStockInput}
-                                value={solo.stock ? String(solo.stock) : ''}
-                                onChangeText={(t) => updateVariant(solo.id, { stock: Number(t) || 0 })}
-                                placeholder="0"
-                                keyboardType="numeric"
-                              />
-                            ) : (
-                              <Text style={styles.sizeCheckboxLabel}>({stockForSize(size)})</Text>
-                            )}
-                          </View>
+                          <TouchableOpacity key={size} style={styles.sizeCheckboxRow} onPress={() => toggleSizeForImage(size, url)}>
+                            <View style={[styles.sizeCheckbox, checked && styles.sizeCheckboxChecked]}>
+                              {checked && <Check size={12} color={colors.white} strokeWidth={3} />}
+                            </View>
+                            <Text style={styles.sizeCheckboxLabel}>{size}</Text>
+                          </TouchableOpacity>
                         );
                       })}
                     </View>
@@ -457,10 +471,11 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   sizePhotoThumb: { width: 56, height: 56, borderRadius: 10, backgroundColor: colors.white },
   sizeCheckboxWrap: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignContent: 'flex-start' },
   sizeCheckboxRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  sizeCheckboxTouchable: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sizeCheckbox: { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: colors.slate200, alignItems: 'center', justifyContent: 'center' },
   sizeCheckboxChecked: { backgroundColor: colors.accentText, borderColor: colors.accentText },
   sizeCheckboxLabel: { fontSize: 12, fontWeight: '700', color: colors.slate700 },
+  sizeStockStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 10, marginTop: 4, borderTopWidth: 1, borderTopColor: colors.slate100 },
+  sizeStockStripRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sizeStockInput: { width: 50 },
   newSizeStockInput: { width: 64 },
   noImagesHint: { fontSize: 11.5, color: colors.amber800, marginTop: 10 },
