@@ -37,6 +37,9 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
   const [selectedBulkColors, setSelectedBulkColors] = useState<string[]>([]);
   const [bulkSizes, setBulkSizes] = useState('');
   const [newColorName, setNewColorName] = useState('');
+  const [newSizeOnlyName, setNewSizeOnlyName] = useState('');
+  const [newSizeOnlyStock, setNewSizeOnlyStock] = useState('');
+  const [newSizeOnlyError, setNewSizeOnlyError] = useState('');
 
   const toggleBulkColor = (color: string) => {
     setSelectedBulkColors((prev) => (prev.includes(color) ? prev.filter((c) => c !== color) : [...prev, color]));
@@ -84,6 +87,25 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
   // A size-only variant (no color at all) - the counterpart to "Add color" below, for a product
   // that varies by size but not color. Lands in the "Sizes without a color" list underneath.
   const addSizeOnlyVariant = () => onChange([...variants, { id: newId(), sku: '', color: '', size: '', price: 0, stock: 0 }]);
+
+  // Same as addSizeOnlyVariant, but with the size name and stock filled in up front - lets a size
+  // (and its stock) be created directly from the Photo per size card below, instead of having to
+  // first generate it via Bulk Generate above and only then find its row to set stock on. Blocked
+  // when the size already exists anywhere (colored or not) so this can never create a confusing
+  // second, disconnected row for the same size.
+  const addSizeWithStock = () => {
+    const size = newSizeOnlyName.trim();
+    if (!size) return;
+    if (uniqueSizes.includes(size)) {
+      setNewSizeOnlyError(`"${size}" already exists above - edit its stock there instead.`);
+      return;
+    }
+    const stock = newSizeOnlyStock.trim() === '' ? 0 : parseInt(newSizeOnlyStock, 10);
+    onChange([...variants, { id: newId(), sku: '', color: '', size, price: 0, stock: isNaN(stock) ? 0 : stock }]);
+    setNewSizeOnlyName('');
+    setNewSizeOnlyStock('');
+    setNewSizeOnlyError('');
+  };
 
   const addNewColor = () => {
     const color = newColorName.trim();
@@ -136,6 +158,16 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
   // below purely for reference while assigning photos, not something edited from here.
   const stockForSize = (size: string) =>
     colorSizeVariants.filter((v) => v.size === size).reduce((sum, v) => sum + (v.stock || 0), 0);
+
+  // A size's stock can only be edited directly from here when it's unambiguous - i.e. it belongs
+  // to exactly one variant row and that row has no color. A size split across colors has no single
+  // number to edit here; its stock stays edited on those rows above, and this just shows their
+  // combined total for reference instead.
+  const soloSizeVariant = (size: string): ProductVariant | undefined => {
+    const rows = colorSizeVariants.filter((v) => (v.size ?? '').trim() === size);
+    if (rows.length !== 1 || (rows[0].color ?? '').trim()) return undefined;
+    return rows[0];
+  };
 
   // Grouped by color, in first-appearance order, so bulk-generated colors don't reshuffle as
   // their rows are edited. Variants with no color (a plain size-only product, or one mid-edit)
@@ -284,14 +316,30 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
             does. Laid out photo-first (each photo on the left, every size as a checkbox on its
             right) so one photo can be checked for several sizes at once - e.g. a single
             size-chart photo covering S, M and L - and a size can likewise be checked on more than
-            one photo, fully independent in both directions. */}
-        {uniqueSizes.length > 0 && (
-          <View style={styles.colorCard}>
-            <Text style={styles.photoLabel}>Photo per size</Text>
-            <Text style={styles.noImagesHint}>
-              For each photo, check off every size it should represent - a photo can stand for more than one size, and a size can appear on more than one photo.
-            </Text>
-            {images.length > 0 ? (
+            one photo, fully independent in both directions. Always shown (not just once sizes
+            already exist) so a size can be created here directly, with its own stock, instead of
+            only ever being reachable after Bulk Generate above has already produced it. */}
+        <View style={styles.colorCard}>
+          <Text style={styles.photoLabel}>Photo per size</Text>
+          <Text style={styles.noImagesHint}>
+            For each photo, check off every size it should represent - a photo can stand for more than one size, and a size can appear on more than one photo.
+          </Text>
+
+          <View style={styles.addColorRow}>
+            <TextField style={{ flex: 1 }} value={newSizeOnlyName} onChangeText={(t) => { setNewSizeOnlyName(t); setNewSizeOnlyError(''); }} placeholder="New size (no color), e.g. 40 or L" />
+            <TextField style={styles.newSizeStockInput} value={newSizeOnlyStock} onChangeText={setNewSizeOnlyStock} placeholder="Stock" keyboardType="numeric" />
+            <TouchableOpacity style={styles.addColorButton} onPress={addSizeWithStock}>
+              <Plus size={16} color={colors.slate700} />
+              <Text style={styles.addColorButtonText}>Add size</Text>
+            </TouchableOpacity>
+          </View>
+          {!!newSizeOnlyError && <Text style={styles.overAllocatedHint}>{newSizeOnlyError}</Text>}
+          <Text style={styles.noImagesHint}>
+            Its stock counts toward this product's total stock ({productStock}) - currently {totalVariantStock} allocated across every size and color, same as the colored rows above.
+          </Text>
+
+          {uniqueSizes.length > 0 && (
+            images.length > 0 ? (
               <View style={{ marginTop: 10, gap: 10 }}>
                 {images.map((url) => (
                   <View key={url} style={styles.sizePhotoRow}>
@@ -299,13 +347,27 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
                     <View style={styles.sizeCheckboxWrap}>
                       {uniqueSizes.map((size) => {
                         const checked = (sizeImages[size] ?? []).includes(url);
+                        const solo = soloSizeVariant(size);
                         return (
-                          <TouchableOpacity key={size} style={styles.sizeCheckboxRow} onPress={() => toggleSizeForImage(size, url)}>
-                            <View style={[styles.sizeCheckbox, checked && styles.sizeCheckboxChecked]}>
-                              {checked && <Check size={12} color={colors.white} strokeWidth={3} />}
-                            </View>
-                            <Text style={styles.sizeCheckboxLabel}>{size} ({stockForSize(size)})</Text>
-                          </TouchableOpacity>
+                          <View key={size} style={styles.sizeCheckboxRow}>
+                            <TouchableOpacity style={styles.sizeCheckboxTouchable} onPress={() => toggleSizeForImage(size, url)}>
+                              <View style={[styles.sizeCheckbox, checked && styles.sizeCheckboxChecked]}>
+                                {checked && <Check size={12} color={colors.white} strokeWidth={3} />}
+                              </View>
+                              <Text style={styles.sizeCheckboxLabel}>{size}</Text>
+                            </TouchableOpacity>
+                            {solo ? (
+                              <TextField
+                                style={styles.sizeStockInput}
+                                value={solo.stock ? String(solo.stock) : ''}
+                                onChangeText={(t) => updateVariant(solo.id, { stock: Number(t) || 0 })}
+                                placeholder="0"
+                                keyboardType="numeric"
+                              />
+                            ) : (
+                              <Text style={styles.sizeCheckboxLabel}>({stockForSize(size)})</Text>
+                            )}
+                          </View>
                         );
                       })}
                     </View>
@@ -314,9 +376,9 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
               </View>
             ) : (
               <Text style={styles.noImagesHint}>Upload product images above to assign one to a size.</Text>
-            )}
-          </View>
-        )}
+            )
+          )}
+        </View>
 
         {/* Variants with no color set - a plain size-only product, or a row still being filled in.
             "Add size" is the counterpart to "Add color" below, for a product that varies by size
@@ -395,9 +457,12 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   sizePhotoThumb: { width: 56, height: 56, borderRadius: 10, backgroundColor: colors.white },
   sizeCheckboxWrap: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignContent: 'flex-start' },
   sizeCheckboxRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sizeCheckboxTouchable: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sizeCheckbox: { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: colors.slate200, alignItems: 'center', justifyContent: 'center' },
   sizeCheckboxChecked: { backgroundColor: colors.accentText, borderColor: colors.accentText },
   sizeCheckboxLabel: { fontSize: 12, fontWeight: '700', color: colors.slate700 },
+  sizeStockInput: { width: 50 },
+  newSizeStockInput: { width: 64 },
   noImagesHint: { fontSize: 11.5, color: colors.amber800, marginTop: 10 },
   variantRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 8 },
   variantInput: { flex: 1 },
