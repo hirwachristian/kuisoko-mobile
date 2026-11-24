@@ -124,12 +124,12 @@ const OrderHistoryScreen: React.FC<Props> = ({ navigation }) => {
                 )}
               />
             </>
-          ) : null
+          ) : undefined
         }
         ListFooterComponent={
           filteredOrders.length > 0 ? (
             <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} totalItems={filteredOrders.length} itemsPerPage={ORDERS_PER_PAGE} />
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>

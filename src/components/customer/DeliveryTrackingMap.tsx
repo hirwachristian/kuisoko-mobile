@@ -93,7 +93,10 @@ const buildHtml = (rider: LatLng, store: LatLng | null, destination: LatLng | nu
 </html>`;
 
 const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({ riderLat, riderLng, isStale, destination, store, style }) => {
-  const webViewRef = useRef<WebView>(null);
+  // WebView's own type is generic (`class WebView<P = undefined>`), and that default collapses
+  // its props to `never` unless the type argument is supplied explicitly here and at the JSX
+  // usage below - this project doesn't use the extra-methods slot P exists for, so `{}` is right.
+  const webViewRef = useRef<WebView<{}>>(null);
   const isReadyRef = useRef(false);
   const [initial] = useState({ lat: riderLat, lng: riderLng, store: store ?? null, destination: destination ?? null });
 
@@ -114,7 +117,7 @@ const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({ riderLat, rid
 
   return (
     <View style={style}>
-      <WebView
+      <WebView<{}>
         ref={webViewRef}
         source={{ html }}
         style={{ flex: 1, backgroundColor: 'transparent' }}
