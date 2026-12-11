@@ -81,6 +81,9 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | undefined>(undefined);
   const [selectedSize, setSelectedSize] = useState<string | undefined>(undefined);
+  // Only meaningful for a per-image-stock photo that has one or more sizes checked for it - which
+  // of those sizes the shopper picked, scoped to whichever photo is currently on screen.
+  const [selectedImageSize, setSelectedImageSize] = useState<string | undefined>(undefined);
   const [quantity, setQuantity] = useState(1);
   const [reviewRating, setReviewRating] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
@@ -99,6 +102,7 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   const load = useCallback(() => {
     setSelectedColor(undefined);
     setSelectedSize(undefined);
+    setSelectedImageSize(undefined);
     setQuantity(1);
     setActiveImage(0);
     setActiveVideoIndex(null);
@@ -106,12 +110,17 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
       apiFetch<{ product: Product }>(`/products/${productId}`).then(({ product: p }) => {
         setProduct(p);
         navigation.setOptions({ title: p.name });
-        // Whichever photo is starred as this product's thumbnail is also where the gallery opens,
-        // so what a shopper saw on the card matches what they see right after opening the product,
-        // instead of always defaulting to the first uploaded image regardless of what's starred.
-        const thumb = getProductThumbnail(p);
-        const idx = thumb ? p.images.indexOf(thumb) : -1;
-        setActiveImage(idx >= 0 ? idx : 0);
+        // The gallery itself (displayImages, below) already puts a starred image thumbnail first,
+        // so index 0 is always correct for that case - but a starred VIDEO isn't reachable through
+        // that reordering (it lives in its own gallery slot), so it's jumped to explicitly here.
+        // Matches frontend/pages/ProductDetail.tsx.
+        const thumb = p.thumbnailImages && p.thumbnailImages.length > 0 ? p.thumbnailImages[0] : undefined;
+        const videoIdx = thumb ? (p.videoUrls ?? []).indexOf(thumb) : -1;
+        if (videoIdx >= 0) {
+          setActiveVideoIndex(videoIdx);
+        } else {
+          setActiveImage(0);
+        }
       }),
       apiFetch<{ products: Product[] }>('/products').then(({ products }) => setAllProducts(products)),
       fetchAlsoBought(productId).then(({ products }) => setAlsoBought(products)).catch(() => setAlsoBought([])),
@@ -129,6 +138,11 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
     if (!variant || variant.stock <= 0) setSelectedSize(undefined);
   }, [selectedColor, product]);
 
+  // A stale size pick from a previously-viewed photo must never carry over to a new one.
+  useEffect(() => {
+    setSelectedImageSize(undefined);
+  }, [activeImage]);
+
   // Matches frontend/pages/ProductDetail.tsx: switching to a different color/size (or, for a
   // per-image-stock product, a different photo) resets the quantity back to 1 rather than
   // carrying over whatever was dialed in for the previous variant - carrying it over reads as if
@@ -137,7 +151,7 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   // here, before this component's early returns above.
   useEffect(() => {
     setQuantity(1);
-  }, [selectedColor, selectedSize, product?.variants?.some((v) => v.imageUrl) ? product.images[activeImage] : null]);
+  }, [selectedColor, selectedSize, product?.variants?.some((v) => v.imageUrl) ? product.images[activeImage] : null, selectedImageSize]);
 
   if (loadError) {
     return (
@@ -155,16 +169,20 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
     );
   }
 
-  const availableColors = [...new Set(product.variants.map((v) => v.color).filter(Boolean))] as string[];
-  const availableSizes = [...new Set(product.variants.map((v) => v.size).filter(Boolean))] as string[];
+  // A variant with its own imageUrl belongs to the per-image-stock world below (whether it's a
+  // photo's own base row, or one of its sizes) - never a real color/size dimension here, the same
+  // way AdminVariantManager no longer treats such a row as its own to manage.
+  const colorSizeVariants = product.variants.filter((v) => (v.color || v.size) && !v.imageUrl);
+  const availableColors = [...new Set(colorSizeVariants.map((v) => v.color).filter(Boolean))] as string[];
+  const availableSizes = [...new Set(colorSizeVariants.map((v) => v.size).filter(Boolean))] as string[];
 
   // A color is only disabled once EVERY size it comes in is out of stock (summed across sizes) -
   // matches VariantSelector.tsx's colorStock. A size, once a color is picked, is disabled only for
   // that specific color+size combo's own stock, even if the same size has stock under another color.
-  const colorStock = (color: string) => product.variants.filter((v) => v.color === color).reduce((sum, v) => sum + v.stock, 0);
+  const colorStock = (color: string) => colorSizeVariants.filter((v) => v.color === color).reduce((sum, v) => sum + v.stock, 0);
   const isColorDisabled = (color: string) => colorStock(color) <= 0;
   const sizeVariantForSelectedColor = (size: string) =>
-    selectedColor ? product.variants.find((v) => v.color === selectedColor && v.size === size) : undefined;
+    selectedColor ? colorSizeVariants.find((v) => v.color === selectedColor && v.size === size) : undefined;
   const isSizeDisabled = (size: string) => {
     if (!selectedColor) return false;
     const variant = sizeVariantForSelectedColor(size);
@@ -178,21 +196,56 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   // below for price/stock everywhere it's used (display AND what's actually charged at checkout).
   const hasAnyColorOrSize = availableColors.length > 0 || availableSizes.length > 0;
   const matchedVariant = hasAnyColorOrSize
-    ? product.variants.find((v) => (!availableColors.length || v.color === selectedColor) && (!availableSizes.length || v.size === selectedSize))
+    ? colorSizeVariants.find((v) => (!availableColors.length || v.color === selectedColor) && (!availableSizes.length || v.size === selectedSize))
     : undefined;
   const requiresSelection = hasAnyColorOrSize && !matchedVariant;
+
+  // A deliberately-starred thumbnail (product.thumbnailImages - not getProductThumbnail's
+  // images[0] fallback, which would wrongly mark every un-starred product's ordinary first photo
+  // as "the thumbnail" too) is meant to welcome the shopper here first as well, matching the card -
+  // moved to the front of the gallery/thumbnail strip rather than just auto-selected while still
+  // sitting wherever it was uploaded. Swiping through the rest of the gallery works exactly as
+  // before; this only changes what opens first. Matches frontend/pages/ProductDetail.tsx.
+  const explicitThumbnail = product.thumbnailImages && product.thumbnailImages.length > 0 ? product.thumbnailImages[0] : undefined;
+  const displayImages = explicitThumbnail && product.images.includes(explicitThumbnail)
+    ? [explicitThumbnail, ...product.images.filter((img) => img !== explicitThumbnail)]
+    : product.images;
 
   // An alternative to color/size variants for a product that isn't meant to vary by either, but
   // still has per-photo stock (AdminImageStockManager) - the gallery itself is the picker, so
   // whichever photo is currently on screen (`currentImage`) IS the selection.
-  const currentImage = product.images[activeImage];
+  const currentImage = displayImages[activeImage];
+  // A starred video isn't part of `displayImages` above (it lives in its own gallery slot), so
+  // whether the thumbnail IS a video is tracked separately - the `load()` effect above jumps
+  // straight to it via this same index.
+  const explicitThumbnailVideoIndex = explicitThumbnail ? (product.videoUrls ?? []).indexOf(explicitThumbnail) : -1;
+
+  // The thumbnail slide is a cover shot for the card/listing, not itself a specific item to buy -
+  // Add to Cart/Buy Now stay hidden while it's on screen (whether it's this starred photo or a
+  // starred video) and reappear the moment the shopper swipes to any other photo. Only ever true
+  // for a deliberately-starred thumbnail, never for the plain "first photo" every other product
+  // opens on.
+  const isViewingThumbnailOnly =
+    (!!explicitThumbnail && activeVideoIndex === null && currentImage === explicitThumbnail) ||
+    (explicitThumbnailVideoIndex >= 0 && activeVideoIndex === explicitThumbnailVideoIndex);
   // Per-image stock is "instead of" color/size (AdminImageStockManager's own framing) - a product
   // is meant to use exactly one of the two systems. If real color/size variants exist (derived the
   // same way availableColors/availableSizes above already do), any stray/leftover image-stock rows
   // must never affect display or purchase, so this only ever turns on when there are none.
   const hasColorSizeVariants = availableColors.length > 0 || availableSizes.length > 0;
   const hasImageStockVariants = !hasColorSizeVariants && product.variants.some((v) => v.imageUrl);
-  const imageStockVariant = hasImageStockVariants ? product.variants.find((v) => v.imageUrl === currentImage) : undefined;
+  // Every row tied to the photo currently on screen - normally just its own base row, or more than
+  // one once one or more sizes have been checked for it (each independently stocked).
+  const currentImageVariants = hasImageStockVariants ? product.variants.filter((v) => v.imageUrl === currentImage) : [];
+  const currentImageSizes = currentImageVariants.filter((v) => v.size).map((v) => v.size!);
+  // Once this photo has sizes, its own base row (no size) is a cap, not itself sellable - the
+  // shopper must pick one of its sizes instead, the same way color/size already requires a full
+  // pick before anything is purchasable.
+  const imageStockVariant = hasImageStockVariants
+    ? currentImageSizes.length > 0
+      ? currentImageVariants.find((v) => v.size === selectedImageSize)
+      : currentImageVariants.find((v) => !v.size)
+    : undefined;
 
   // A variant price of 0 means "no override - inherit the product's base price", not "free" -
   // matches the website's own convention. Some real product data also has stray 1-2 RWF variant
@@ -236,13 +289,27 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
     setSelectedColor(nextColor);
     const image = nextColor ? product.colorImages?.[nextColor] : undefined;
     if (!image) return;
-    const index = product.images.indexOf(image);
+    const index = displayImages.indexOf(image);
     if (index !== -1) setActiveImage(index);
   };
 
+  // Same idea as handleSelectColor, but keyed by size instead - via product.sizeImages. A size
+  // can have several photos checked (unlike a color) - the first one just stands in as "the"
+  // representative photo here.
   const handleSelectSize = (size: string) => {
     if (isSizeDisabled(size)) return;
-    setSelectedSize((prev) => (prev === size ? undefined : size));
+    const nextSize = selectedSize === size ? undefined : size;
+    setSelectedSize(nextSize);
+    const image = nextSize ? product.sizeImages?.[nextSize]?.[0] : undefined;
+    if (!image) return;
+    const index = displayImages.indexOf(image);
+    if (index !== -1) setActiveImage(index);
+  };
+
+  // This photo has one or more sizes checked for it (AdminImageStockManager) - picking one is
+  // just a plain toggle, no gallery jump needed since it's already the photo on screen.
+  const handleSelectImageSize = (size: string) => {
+    setSelectedImageSize((prev) => (prev === size ? undefined : size));
   };
 
   // Whatever photo is actually on screen right now only counts as "the selection" when it's
@@ -252,19 +319,28 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   // checked (the default) means the photos are just views of one item, so the cart/order always
   // gets the first/main image; unchecked restores attaching whichever photo was on screen.
   const cartImage = hasColorSizeVariants || hasImageStockVariants
-    ? product.images[activeImage]
-    : (product.isSingleProduct ?? true) ? product.images[0] : product.images[activeImage];
+    ? displayImages[activeImage]
+    : (product.isSingleProduct ?? true) ? product.images[0] : displayImages[activeImage];
+  // For a per-image-stock product, the color/size sent with the order must be this specific
+  // photo's own row (color is always '', size is '' unless the shopper picked one) - not the
+  // color/size state vars above, which only ever apply to the ordinary color/size flow.
+  const orderSelectedColor = hasImageStockVariants ? imageStockVariant?.color : selectedColor;
+  const orderSelectedSize = hasImageStockVariants ? imageStockVariant?.size : selectedSize;
 
   const handleAddToCart = () => {
     if (requiresSelection) {
       Alert.alert(t('detail_select_color_size'));
       return;
     }
+    if (hasImageStockVariants && currentImageSizes.length > 0 && !selectedImageSize) {
+      Alert.alert(t('detail_select_photo_size'));
+      return;
+    }
     if (hasImageStockVariants && (!imageStockVariant || imageStockVariant.stock <= 0)) {
       Alert.alert(t('detail_photo_out_of_stock'));
       return;
     }
-    addToCart(product.id, quantity, selectedColor, selectedSize, effectivePrice, cartImage);
+    addToCart(product.id, quantity, orderSelectedColor, orderSelectedSize, effectivePrice, cartImage);
   };
 
   // Ports frontend/pages/ProductDetail.tsx's handleBuyNow exactly: it does NOT call addToCart at
@@ -274,6 +350,10 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   const handleBuyNow = () => {
     if (requiresSelection) {
       Alert.alert(t('detail_select_color_size'));
+      return;
+    }
+    if (hasImageStockVariants && currentImageSizes.length > 0 && !selectedImageSize) {
+      Alert.alert(t('detail_select_photo_size'));
       return;
     }
     if (hasImageStockVariants && (!imageStockVariant || imageStockVariant.stock <= 0)) {
@@ -287,8 +367,8 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
         image: cartImage,
         price: effectivePrice,
         quantity,
-        selectedColor,
-        selectedSize,
+        selectedColor: orderSelectedColor,
+        selectedSize: orderSelectedSize,
       },
     });
   };
@@ -374,24 +454,38 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   };
 
   // Ports frontend/pages/ProductDetail.tsx's gallery swipe: images and videos share one ordered
-  // sequence (images first, then videos) so "next"/"previous" means the same thing across both,
-  // with wraparound at either end - same as the website's goToMediaIndex/handleGalleryTouchEnd.
-  const mediaCount = product.images.length + (product.videoUrls?.length ?? 0);
-  const activeMediaIndex = activeVideoIndex !== null ? product.images.length + activeVideoIndex : activeImage;
+  // sequence for the strip and swipe navigation - normally every image (thumbnail-first, see
+  // displayImages above) followed by every video, but a starred VIDEO thumbnail leads the whole
+  // sequence instead, so it visually opens first exactly like a starred image does.
+  type MediaItem = { type: 'image'; url: string; imgIndex: number } | { type: 'video'; url: string; videoIndex: number };
+  const videoUrls = product.videoUrls ?? [];
+  const mediaItems: MediaItem[] = (() => {
+    const imageItems: MediaItem[] = displayImages.map((url, imgIndex) => ({ type: 'image', url, imgIndex }));
+    const videoItems: MediaItem[] = videoUrls.map((url, videoIndex) => ({ type: 'video', url, videoIndex }));
+    if (explicitThumbnailVideoIndex < 0) return [...imageItems, ...videoItems];
+    const thumbVideoItem = videoItems[explicitThumbnailVideoIndex];
+    const restVideoItems = videoItems.filter((_, i) => i !== explicitThumbnailVideoIndex);
+    return [thumbVideoItem, ...imageItems, ...restVideoItems];
+  })();
+  const mediaCount = mediaItems.length;
+  const activeMediaIndex = mediaItems.findIndex((item) =>
+    item.type === 'image' ? activeVideoIndex === null && item.imgIndex === activeImage : activeVideoIndex === item.videoIndex
+  );
   const goToMediaIndex = (index: number) => {
     if (mediaCount === 0) return;
     const wrapped = ((index % mediaCount) + mediaCount) % mediaCount;
-    if (wrapped < product.images.length) {
-      setActiveImage(wrapped);
+    const item = mediaItems[wrapped];
+    if (item.type === 'image') {
+      setActiveImage(item.imgIndex);
       setActiveVideoIndex(null);
     } else {
-      setActiveVideoIndex(wrapped - product.images.length);
+      setActiveVideoIndex(item.videoIndex);
     }
   };
   // Admin-set name/description override for whichever photo is currently on screen, if any -
   // absent unless that specific image was deliberately customized (AdminImageDetailsManager).
   // Matches frontend/pages/ProductDetail.tsx's own activeImageDetail.
-  const activeImageDetail = product.imageDetails?.[product.images[activeImage]];
+  const activeImageDetail = product.imageDetails?.[displayImages[activeImage]];
 
   const galleryPanResponder = PanResponder.create({
     // Only claims the gesture once it's clearly horizontal and past a small threshold, so it
@@ -409,7 +503,7 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
         {activeVideoIndex !== null && product.videoUrls?.[activeVideoIndex] ? (
           <ProductVideoPlayer key={product.videoUrls[activeVideoIndex]} uri={product.videoUrls[activeVideoIndex]} style={styles.mainImage} />
         ) : (
-          <Image source={{ uri: product.images[activeImage] }} style={styles.mainImage} resizeMode="contain" />
+          <Image source={{ uri: displayImages[activeImage] }} style={styles.mainImage} resizeMode="contain" />
         )}
         {hasDiscount && (
           <View style={styles.discountBadge}>
@@ -448,23 +542,24 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
         </View>
       )}
 
-      {(product.images.length > 1 || (product.videoUrls?.length ?? 0) > 0) && (
+      {(displayImages.length > 1 || videoUrls.length > 0) && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbnailRow} contentContainerStyle={{ gap: 8 }}>
-          {product.images.map((img, i) => (
-            <TouchableOpacity key={img} style={styles.thumbnailWrap} onPress={() => { setActiveImage(i); setActiveVideoIndex(null); }}>
-              <Image
-                source={{ uri: img }}
-                style={[styles.thumbnail, activeVideoIndex === null && activeImage === i ? styles.thumbnailActive : styles.thumbnailInactive]}
-              />
-            </TouchableOpacity>
-          ))}
-          {(product.videoUrls ?? []).map((videoUrl, i) => (
-            <TouchableOpacity key={videoUrl} onPress={() => setActiveVideoIndex(i)}>
-              <View style={[styles.thumbnail, styles.videoThumbnail, activeVideoIndex === i ? styles.thumbnailActive : styles.thumbnailInactive]}>
-                <Play size={20} color={colors.white} fill={colors.white} />
-              </View>
-            </TouchableOpacity>
-          ))}
+          {mediaItems.map((item) =>
+            item.type === 'image' ? (
+              <TouchableOpacity key={`img-${item.imgIndex}`} style={styles.thumbnailWrap} onPress={() => { setActiveImage(item.imgIndex); setActiveVideoIndex(null); }}>
+                <Image
+                  source={{ uri: item.url }}
+                  style={[styles.thumbnail, activeVideoIndex === null && activeImage === item.imgIndex ? styles.thumbnailActive : styles.thumbnailInactive]}
+                />
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity key={`video-${item.videoIndex}`} onPress={() => setActiveVideoIndex(item.videoIndex)}>
+                <View style={[styles.thumbnail, styles.videoThumbnail, activeVideoIndex === item.videoIndex ? styles.thumbnailActive : styles.thumbnailInactive]}>
+                  <Play size={20} color={colors.white} fill={colors.white} />
+                </View>
+              </TouchableOpacity>
+            )
+          )}
         </ScrollView>
       )}
 
@@ -548,43 +643,71 @@ const ProductDetailScreen: React.FC<Props> = ({ route, navigation }) => {
           </>
         )}
 
-        {!isOutOfStock && (
-          <View style={styles.quantityStepperWrap}>
-            <TouchableOpacity
-              style={[styles.quantityButton, quantity <= 1 && styles.quantityButtonDisabled]}
-              disabled={quantity <= 1}
-              onPress={() => setQuantity((q) => Math.max(1, q - 1))}
-            >
-              <Minus size={18} color={quantity <= 1 ? colors.slate400 : colors.slate700} />
-            </TouchableOpacity>
-            <Text style={styles.quantityValue}>{quantity}</Text>
-            <TouchableOpacity
-              style={[styles.quantityButton, quantity >= effectiveStock && styles.quantityButtonDisabled]}
-              disabled={quantity >= effectiveStock}
-              onPress={() => setQuantity((q) => Math.min(effectiveStock, q + 1))}
-            >
-              <Plus size={18} color={quantity >= effectiveStock ? colors.slate400 : colors.slate700} />
-            </TouchableOpacity>
-          </View>
+        {hasImageStockVariants && currentImageSizes.length > 0 && (
+          <>
+            <Text style={styles.fieldLabel}>Size</Text>
+            <View style={styles.variantWrap}>
+              {currentImageSizes.map((size) => {
+                const variant = currentImageVariants.find((v) => v.size === size);
+                const disabled = !variant || variant.stock <= 0;
+                return (
+                  <TouchableOpacity
+                    key={size}
+                    disabled={disabled}
+                    style={[styles.variantChip, selectedImageSize === size && styles.variantChipActive, disabled && styles.variantChipDisabled]}
+                    onPress={() => handleSelectImageSize(size)}
+                  >
+                    <Text style={[styles.variantChipText, selectedImageSize === size && styles.variantChipTextActive, disabled && styles.variantChipTextDisabled]}>
+                      {size}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </>
         )}
 
-        <View style={styles.actionRow}>
-          <TouchableOpacity
-            style={[styles.addToCartButton, isOutOfStock && styles.buttonDisabled]}
-            disabled={isOutOfStock}
-            onPress={handleAddToCart}
-          >
-            <ShoppingCart size={16} color={colors.white} />
-            <Text style={styles.addToCartText} numberOfLines={1}>{t('product_add_to_cart')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.buyNowButton, isOutOfStock && styles.buttonDisabled]}
-            disabled={isOutOfStock}
-            onPress={handleBuyNow}
-          >
-            <Text style={styles.buyNowText} numberOfLines={1}>{isOutOfStock ? t('product_sold_out') : t('product_buy_now')}</Text>
-          </TouchableOpacity>
-        </View>
+        {!isViewingThumbnailOnly && (
+          <>
+            {!isOutOfStock && (
+              <View style={styles.quantityStepperWrap}>
+                <TouchableOpacity
+                  style={[styles.quantityButton, quantity <= 1 && styles.quantityButtonDisabled]}
+                  disabled={quantity <= 1}
+                  onPress={() => setQuantity((q) => Math.max(1, q - 1))}
+                >
+                  <Minus size={18} color={quantity <= 1 ? colors.slate400 : colors.slate700} />
+                </TouchableOpacity>
+                <Text style={styles.quantityValue}>{quantity}</Text>
+                <TouchableOpacity
+                  style={[styles.quantityButton, quantity >= effectiveStock && styles.quantityButtonDisabled]}
+                  disabled={quantity >= effectiveStock}
+                  onPress={() => setQuantity((q) => Math.min(effectiveStock, q + 1))}
+                >
+                  <Plus size={18} color={quantity >= effectiveStock ? colors.slate400 : colors.slate700} />
+                </TouchableOpacity>
+              </View>
+            )}
+
+            <View style={styles.actionRow}>
+              <TouchableOpacity
+                style={[styles.addToCartButton, isOutOfStock && styles.buttonDisabled]}
+                disabled={isOutOfStock}
+                onPress={handleAddToCart}
+              >
+                <ShoppingCart size={16} color={colors.white} />
+                <Text style={styles.addToCartText} numberOfLines={1}>{t('product_add_to_cart')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.buyNowButton, isOutOfStock && styles.buttonDisabled]}
+                disabled={isOutOfStock}
+                onPress={handleBuyNow}
+              >
+                <Text style={styles.buyNowText} numberOfLines={1}>{isOutOfStock ? t('product_sold_out') : t('product_buy_now')}</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
 
         {product.groupBuyEnabled && !isOutOfStock && (
           <TouchableOpacity style={styles.groupOrderButton} onPress={() => navigation.navigate('GroupOrder', { productId: product.id })}>

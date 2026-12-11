@@ -48,7 +48,10 @@ const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const [error, setError] = useState<string | null>(null);
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroImages, setHeroImages] = useState<string[]>([]);
-  const heroScrollRef = useRef<ScrollView>(null);
+  // RN 0.88 gave ScrollView's imperative handle its own ScrollViewInstance type, distinct from
+  // the component type itself - React.ComponentRef resolves to whatever that actually is, so this
+  // stays correct across RN ref-typing changes instead of hardcoding a type name tied to one version.
+  const heroScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const heroSlides = heroImages.length > 0 ? heroImages : DEFAULT_HERO_SLIDES;
   // Ports frontend/pages/Home.tsx's hero transition: each slide starts slightly zoomed in
   // (scale-105) and settles to its natural size (scale-100) as it becomes active - one Animated

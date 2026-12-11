@@ -13,7 +13,9 @@ export function getLineImage(product: Product, selectedImage?: string | null, se
 
 // The image to show for this product on cards/listings: the admin's first chosen thumbnail if
 // any are set, otherwise the first gallery image - every card/listing call site should resolve
-// through this instead of reaching for images[0] directly.
+// through this instead of reaching for images[0] directly. thumbnailImages can also hold a starred
+// VIDEO (it opens the product detail screen on it instead of a photo) - a card can only ever show
+// a still image, so a video entry is skipped here in favor of the next real image, or images[0].
 export function getProductThumbnail(product: Product): string | undefined {
-  return product.thumbnailImages && product.thumbnailImages.length > 0 ? product.thumbnailImages[0] : product.images[0];
+  return product.thumbnailImages?.find((url) => product.images.includes(url)) ?? product.images[0];
 }

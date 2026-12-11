@@ -1,55 +1,68 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Switch, Alert, ActivityIndicator } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
+import { View, Text, ScrollView, Alert, KeyboardAvoidingView, Platform, TouchableOpacity } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Eye, EyeOff, Trash2 } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { fetchUsers, createUser, updateUser, deleteUser } from '../../api/admin';
-import { AppColors } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { Card, FieldLabel, TextField, Button } from '../../components/admin/ui';
+import {
+  Card, CardHeader, FieldLabel, TextField, Button, LinkButton, SegmentedControl, ToggleRow, LoadingScreen, useAdminSurface,
+} from '../../components/admin/ui';
 import type { AdminUsersStackParamList } from '../../navigation/AdminNavigator';
 
 type Props = NativeStackScreenProps<AdminUsersStackParamList, 'UserForm'>;
+type Role = 'user' | 'admin' | 'rider';
+
+const ROLE_HINT: Record<Role, string> = {
+  user: 'Can shop, track orders and chat with support.',
+  rider: 'Sees the deliveries assigned to them in the rider app.',
+  admin: 'Full access to this admin area. Give this role with care.',
+};
 
 const AdminUserFormScreen: React.FC<Props> = ({ route, navigation }) => {
   const { userId } = route.params;
   const isEditing = !!userId;
   const { token, user: currentUser } = useAuth();
-  const { colors } = useAppTheme();
-  const styles = createStyles(colors);
+  const s = useAdminSurface();
 
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [address, setAddress] = useState('');
-  const [role, setRole] = useState<'user' | 'admin' | 'rider'>('user');
+  const [role, setRole] = useState<Role>('user');
   const [isActive, setIsActive] = useState(true);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(isEditing);
   const [isSaving, setIsSaving] = useState(false);
 
+  useLayoutEffect(() => {
+    navigation.setOptions({ title: isEditing ? 'Edit user' : 'Add user' });
+  }, [navigation, isEditing]);
+
   useEffect(() => {
     if (!userId || !token) return;
-    fetchUsers(token).then(({ users }) => {
-      const u = users.find((x) => x.id === userId);
-      if (u) {
-        setName(u.name);
-        setUsername(u.username);
-        setEmail(u.email);
-        setPhoneNumber(u.phoneNumber ?? '');
-        setAddress(u.address ?? '');
-        setRole(u.role);
-        setIsActive(u.isActive !== false);
-      }
-      setIsLoading(false);
-    });
+    fetchUsers(token)
+      .then(({ users }) => {
+        const u = users.find((x) => x.id === userId);
+        if (u) {
+          setName(u.name);
+          setUsername(u.username);
+          setEmail(u.email);
+          setPhoneNumber(u.phoneNumber ?? '');
+          setAddress(u.address ?? '');
+          setRole(u.role);
+          setIsActive(u.isActive !== false);
+        }
+      })
+      .catch(() => Alert.alert('Could not load user', 'Please go back and try again.'))
+      .finally(() => setIsLoading(false));
   }, [userId, token]);
 
   const handleSave = async () => {
     if (!token) return;
     if (!name.trim() || !email.trim() || (!isEditing && !password)) {
-      Alert.alert('Missing fields', 'Name, email, and (for new users) a password are required.');
+      Alert.alert('Missing details', isEditing ? 'Name and email are required.' : 'Name, email and a password are required.');
       return;
     }
     setIsSaving(true);
@@ -68,20 +81,24 @@ const AdminUserFormScreen: React.FC<Props> = ({ route, navigation }) => {
       }
       navigation.goBack();
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not save user.');
+      Alert.alert('Could not save user', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleDelete = () => {
-    Alert.alert('Delete user', 'This cannot be undone. Delete this account permanently?', [
+    Alert.alert('Delete user?', `${name || 'This account'} will be permanently removed. This cannot be undone.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete', style: 'destructive', onPress: async () => {
           if (!token || !userId) return;
-          await deleteUser(userId, token);
-          navigation.goBack();
+          try {
+            await deleteUser(userId, token);
+            navigation.goBack();
+          } catch (e) {
+            Alert.alert('Could not delete user', e instanceof Error ? e.message : 'Please try again.');
+          }
         },
       },
     ]);
@@ -89,65 +106,85 @@ const AdminUserFormScreen: React.FC<Props> = ({ route, navigation }) => {
 
   const isSelf = currentUser?.id === userId;
 
-  if (isLoading) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={colors.emerald800} />
-      </View>
-    );
-  }
+  if (isLoading) return <LoadingScreen />;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-      <Card>
-        <FieldLabel>Full Name</FieldLabel>
-        <TextField value={name} onChangeText={setName} placeholder="Full name" />
-        <FieldLabel>Username</FieldLabel>
-        <TextField value={username} onChangeText={setUsername} placeholder="Auto-generated if left blank" autoCapitalize="none" />
-        <FieldLabel>Email</FieldLabel>
-        <TextField value={email} onChangeText={setEmail} placeholder="email@example.com" autoCapitalize="none" keyboardType="email-address" />
-        <FieldLabel>Phone Number</FieldLabel>
-        <TextField value={phoneNumber} onChangeText={setPhoneNumber} placeholder="+250..." keyboardType="phone-pad" />
-        <FieldLabel>Address</FieldLabel>
-        <TextField value={address} onChangeText={setAddress} placeholder="Address" />
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+      <ScrollView style={{ flex: 1, backgroundColor: s.canvas }} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 14 }} keyboardShouldPersistTaps="handled">
+        <Card>
+          <CardHeader title="Profile" description="How this person appears across the store." style={{ marginBottom: 0 }} />
+          <FieldLabel>Full name</FieldLabel>
+          <TextField value={name} onChangeText={setName} placeholder="Enter full name" autoCapitalize="words" />
+          <FieldLabel hint="Leave blank to create one automatically.">Username</FieldLabel>
+          <TextField value={username} onChangeText={setUsername} placeholder="e.g. jdoe" autoCapitalize="none" autoCorrect={false} />
+        </Card>
 
-        <FieldLabel>Role</FieldLabel>
-        <View style={styles.pickerWrap}>
-          <Picker selectedValue={role} onValueChange={setRole}>
-            <Picker.Item label="User" value="user" />
-            <Picker.Item label="Rider" value="rider" />
-            <Picker.Item label="Admin" value="admin" />
-          </Picker>
-        </View>
+        <Card>
+          <CardHeader title="Contact" style={{ marginBottom: 0 }} />
+          <FieldLabel>Email</FieldLabel>
+          <TextField value={email} onChangeText={setEmail} placeholder="example@kuisoko.com" autoCapitalize="none" keyboardType="email-address" autoCorrect={false} />
+          <FieldLabel>Phone number</FieldLabel>
+          <TextField value={phoneNumber} onChangeText={setPhoneNumber} placeholder="e.g. 0783655163" keyboardType="phone-pad" />
+          <FieldLabel>Address</FieldLabel>
+          <TextField value={address} onChangeText={setAddress} placeholder="Street, district" />
+        </Card>
 
-        <FieldLabel>{isEditing ? 'New Password (leave blank to keep current)' : 'Password'}</FieldLabel>
-        <TextField value={password} onChangeText={setPassword} placeholder="••••••••" secureTextEntry />
+        <Card>
+          <CardHeader title="Access" style={{ marginBottom: 12 }} />
+          <SegmentedControl
+            stretch
+            value={role}
+            onChange={setRole}
+            options={[
+              { value: 'user', label: 'Customer' },
+              { value: 'rider', label: 'Rider' },
+              { value: 'admin', label: 'Admin' },
+            ]}
+          />
+          <Text style={{ fontSize: 12.5, color: s.muted, marginTop: 8, lineHeight: 17 }}>{ROLE_HINT[role]}</Text>
 
-        {isEditing && (
-          <View style={styles.switchRow}>
-            <Text style={styles.switchLabel}>Account Active</Text>
-            <Switch
-              value={isActive}
-              onValueChange={setIsActive}
-              disabled={isSelf}
-              trackColor={{ true: colors.emerald800, false: colors.slate200 }}
+          <FieldLabel hint={isEditing ? 'Leave blank to keep the current password.' : undefined}>{isEditing ? 'New password' : 'Password'}</FieldLabel>
+          <View>
+            <TextField
+              value={password}
+              onChangeText={setPassword}
+              placeholder={isEditing ? '••••••••' : 'Enter a password for the user'}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={{ paddingRight: 44 }}
             />
+            <TouchableOpacity
+              onPress={() => setShowPassword((v) => !v)}
+              style={{ position: 'absolute', right: 6, top: 0, bottom: 0, width: 36, alignItems: 'center', justifyContent: 'center' }}
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff size={18} color={s.faint} /> : <Eye size={18} color={s.faint} />}
+            </TouchableOpacity>
           </View>
-        )}
-      </Card>
 
-      <Button label={isEditing ? 'Save Changes' : 'Create User'} onPress={handleSave} loading={isSaving} style={{ marginTop: 24 }} />
-      {isEditing && !isSelf && <Button label="Delete User" variant="danger" onPress={handleDelete} style={{ marginTop: 12 }} />}
-    </ScrollView>
+          {isEditing ? (
+            <View style={{ marginTop: 6, borderTopWidth: 1, borderTopColor: s.divider }}>
+              <ToggleRow
+                label="Account active"
+                description={isSelf ? 'You cannot deactivate your own account.' : isActive ? 'This person can sign in.' : 'Deactivated: this person cannot sign in.'}
+                value={isActive}
+                onToggle={() => setIsActive((v) => !v)}
+                disabled={isSelf}
+              />
+            </View>
+          ) : null}
+        </Card>
+
+        <Button label={isEditing ? 'Save changes' : 'Create user'} onPress={handleSave} loading={isSaving} />
+        {isEditing && !isSelf ? (
+          <View style={{ alignItems: 'center' }}>
+            <LinkButton label="Delete this user" icon={Trash2} tone="danger" onPress={handleDelete} />
+          </View>
+        ) : null}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
-
-const createStyles = (colors: AppColors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.slate50 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
-  pickerWrap: { borderWidth: 1, borderColor: colors.slate200, borderRadius: 12 },
-  switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 },
-  switchLabel: { fontSize: 14, fontWeight: '700', color: colors.slate900 },
-});
 
 export default AdminUserFormScreen;

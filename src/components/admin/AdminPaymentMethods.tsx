@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, Switch, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import { Trash2 } from 'lucide-react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -7,7 +7,7 @@ import { fetchPaymentMethods, updatePaymentMethods, PaymentMethod } from '../../
 import { useAuth } from '../../context/AuthContext';
 import { AppColors } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
-import { Card, FieldLabel, TextField, Button } from './ui';
+import { Card, CardHeader, FieldLabel, TextField, Button, Switch, IconButton, EmptyState } from './ui';
 import MtnBadge from './MtnBadge';
 
 const METHOD_TYPES = ['MTN', 'Airtel', 'Momo Pay', 'Paypack', 'Cash on Delivery'];
@@ -74,20 +74,23 @@ const AdminPaymentMethods: React.FC = () => {
   };
 
   const handleDelete = (name: string, methodDetail: string) => {
-    save(methods.filter((m) => !(m.name === name && m.detail === methodDetail)));
+    Alert.alert('Delete this payment method?', `${name} (${methodDetail}) will no longer be offered at checkout.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => save(methods.filter((m) => !(m.name === name && m.detail === methodDetail))) },
+    ]);
   };
 
   if (isLoading) {
     return (
       <Card>
-        <ActivityIndicator size="small" color={colors.emerald800} />
+        <ActivityIndicator size="small" color="#059669" />
       </Card>
     );
   }
 
   return (
     <Card>
-      <Text style={styles.title}>Payment Settings</Text>
+      <CardHeader title="Payment methods" description="What customers can choose at checkout. Turn one off to hide it without deleting it." />
       <FieldLabel>Type</FieldLabel>
       <View style={styles.pickerWrap}>
         <Picker selectedValue={selectedType} onValueChange={(v) => { setSelectedType(v); setError(null); }}>
@@ -102,23 +105,22 @@ const AdminPaymentMethods: React.FC = () => {
         keyboardType={selectedType === 'Momo Pay' ? 'number-pad' : selectedType === 'Cash on Delivery' ? 'default' : 'phone-pad'}
       />
       {error && <Text style={styles.error}>{error}</Text>}
-      <Button label="Add" onPress={handleAdd} loading={isSaving} style={{ marginTop: 10 }} />
+      <Button label="Add method" variant="secondary" onPress={handleAdd} loading={isSaving} style={{ marginTop: 10 }} />
 
       <View style={{ marginTop: 16, gap: 8 }}>
+        {methods.length === 0 ? <EmptyState compact title="No payment methods yet" description="Add one above so customers can pay." /> : null}
         {methods.map((method) => (
           <View key={method.name + method.detail} style={styles.row}>
             <View style={styles.rowLeft}>
               <Switch
                 value={method.enabled}
                 onValueChange={() => handleToggle(method.name, method.detail)}
-                trackColor={{ true: colors.emerald800, false: colors.slate200 }}
+                accessibilityLabel={`${method.name} on or off`}
               />
               {/mtn/i.test(method.name) && <MtnBadge />}
               <Text style={styles.rowText}>{method.name} ({method.detail})</Text>
             </View>
-            <TouchableOpacity onPress={() => handleDelete(method.name, method.detail)}>
-              <Trash2 size={16} color={colors.rose500} />
-            </TouchableOpacity>
+            <IconButton icon={Trash2} label={`Delete ${method.name}`} variant="danger" size={32} onPress={() => handleDelete(method.name, method.detail)} />
           </View>
         ))}
       </View>
@@ -127,15 +129,14 @@ const AdminPaymentMethods: React.FC = () => {
 };
 
 const createStyles = (colors: AppColors) => StyleSheet.create({
-  title: { fontSize: 15, fontWeight: '800', color: colors.slate900, marginBottom: 12 },
-  pickerWrap: { borderWidth: 1, borderColor: colors.slate200, borderRadius: 12, marginBottom: 12 },
+  pickerWrap: { borderWidth: 1, borderColor: colors.slate200, borderRadius: 10, marginBottom: 4, overflow: 'hidden' },
   error: { color: colors.rose600, fontSize: 12, marginTop: 6 },
   row: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-    padding: 10, borderRadius: 12, backgroundColor: colors.slate50, borderWidth: 1, borderColor: colors.slate200,
+    padding: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.slate200,
   },
   rowLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, flexShrink: 1 },
-  rowText: { fontSize: 12.5, fontWeight: '700', color: colors.slate700, flexShrink: 1 },
+  rowText: { fontSize: 13.5, fontWeight: '500', color: colors.slate900, flexShrink: 1 },
 });
 
 export default AdminPaymentMethods;

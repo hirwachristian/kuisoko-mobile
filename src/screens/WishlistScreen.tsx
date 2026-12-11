@@ -137,7 +137,7 @@ const WishlistScreen: React.FC<Props> = ({ navigation }) => {
         ListFooterComponent={
           filtered.length > 0 ? (
             <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} totalItems={filtered.length} itemsPerPage={WISHLIST_PER_PAGE} />
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>

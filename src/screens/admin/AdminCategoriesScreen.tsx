@@ -1,25 +1,27 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert, Modal } from 'react-native';
+import { View, Text, FlatList, Pressable, Alert, ActivityIndicator, TouchableOpacity, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Plus, ChevronRight, Trash2, Wand2 } from 'lucide-react-native';
+import { Plus, ChevronRight, Trash2, Wand2, FolderTree } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { fetchCategories, createCategory, deleteCategory, translateTexts } from '../../api/admin';
 import { Category } from '../../types';
-import { AppColors } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { EmptyState, TextField, Button, FieldLabel } from '../../components/admin/ui';
+import {
+  ScreenHeader, EmptyState, TextField, Button, FieldLabel, Sheet, LoadingScreen, IconChip, useAdminSurface,
+} from '../../components/admin/ui';
 import type { AdminMoreStackParamList } from '../../navigation/AdminNavigator';
 
 type Props = NativeStackScreenProps<AdminMoreStackParamList, 'Categories'>;
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 const AdminCategoriesScreen: React.FC<Props> = ({ navigation }) => {
   const { token } = useAuth();
-  const { colors } = useAppTheme();
-  const styles = createStyles(colors);
+  const s = useAdminSurface();
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [modalVisible, setModalVisible] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newNameKin, setNewNameKin] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -30,19 +32,33 @@ const AdminCategoriesScreen: React.FC<Props> = ({ navigation }) => {
     setCategories(fetched);
   }, []);
 
-  useFocusEffect(useCallback(() => { load().finally(() => setIsLoading(false)); }, [load]));
+  useFocusEffect(useCallback(() => { load().catch(() => {}).finally(() => setIsLoading(false)); }, [load]));
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await load().catch(() => {});
+    setIsRefreshing(false);
+  };
+
+  const closeSheet = () => {
+    setSheetOpen(false);
+    setNewName('');
+    setNewNameKin('');
+  };
 
   const handleCreate = async () => {
-    if (!token || !newName.trim()) return;
+    if (!token) return;
+    if (!newName.trim()) {
+      Alert.alert('Name required', 'Give the category a name first.');
+      return;
+    }
     setIsSaving(true);
     try {
       await createCategory({ name: newName.trim(), nameKin: newNameKin.trim() || undefined }, token);
-      setModalVisible(false);
-      setNewName('');
-      setNewNameKin('');
+      closeSheet();
       await load();
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not create category.');
+      Alert.alert('Could not create category', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setIsSaving(false);
     }
@@ -50,116 +66,135 @@ const AdminCategoriesScreen: React.FC<Props> = ({ navigation }) => {
 
   const handleSuggestTranslation = async () => {
     if (!token || !newName.trim()) {
-      Alert.alert('Enter a name first', 'Type the category name before requesting a suggestion.');
+      Alert.alert('Enter a name first', 'Type the category name before asking for a suggestion.');
       return;
     }
     setIsTranslating(true);
     try {
       const { translations } = await translateTexts([newName.trim()], token);
       if (translations[0]) setNewNameKin(translations[0]);
-      else Alert.alert('No suggestion available', 'Could not find a translation - please enter it manually.');
+      else Alert.alert('No suggestion available', 'Please type the Kinyarwanda name yourself.');
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not fetch a translation suggestion.');
+      Alert.alert('Could not get a suggestion', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setIsTranslating(false);
     }
   };
 
-  const handleDelete = (id: string, name: string) => {
-    Alert.alert('Delete category', `Delete "${name}" and all its sections?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: async () => { if (!token) return; await deleteCategory(id, token); await load(); } },
-    ]);
+  const handleDelete = (cat: Category) => {
+    Alert.alert(
+      'Delete category?',
+      `"${cat.name}" and its ${plural(cat.sections.length, 'section')} will be removed from the shop menu. Products keep their data.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete', style: 'destructive', onPress: async () => {
+            if (!token) return;
+            try {
+              await deleteCategory(cat.id, token);
+              await load();
+            } catch (e) {
+              Alert.alert('Could not delete category', e instanceof Error ? e.message : 'Please try again.');
+            }
+          },
+        },
+      ]
+    );
   };
 
-  if (isLoading) {
-    return (
-      <SafeAreaView style={styles.centered}>
-        <ActivityIndicator size="large" color={colors.emerald800} />
-      </SafeAreaView>
-    );
-  }
+  if (isLoading) return <LoadingScreen />;
+
+  const totalSections = categories.reduce((n, c) => n + c.sections.length, 0);
+  const totalItems = categories.reduce((n, c) => n + c.sections.reduce((m, sec) => m + sec.items.length, 0), 0);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.topBar}>
-        <TouchableOpacity style={styles.addButton} onPress={() => setModalVisible(true)}>
-          <Plus size={16} color={colors.white} />
-          <Text style={styles.addButtonText}>Add Category</Text>
-        </TouchableOpacity>
-      </View>
+    <View style={{ flex: 1, backgroundColor: s.canvas }}>
       <FlatList
         data={categories}
         keyExtractor={(c) => c.id}
-        contentContainerStyle={{ padding: 16, paddingTop: 8 }}
-        ListEmptyComponent={<EmptyState label="No categories yet" />}
-        renderItem={({ item }) => (
-          <TouchableOpacity style={styles.card} activeOpacity={0.85} onPress={() => navigation.navigate('CategoryDetail', { categoryId: item.id })}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cardName}>{item.name}</Text>
-              {item.nameKin ? <Text style={styles.cardNameKin}>{item.nameKin}</Text> : null}
-              <Text style={styles.cardMeta}>{item.sections.length} section{item.sections.length === 1 ? '' : 's'}</Text>
-            </View>
-            <TouchableOpacity onPress={() => handleDelete(item.id, item.name)} style={{ padding: 6 }}>
-              <Trash2 size={16} color={colors.rose500} />
-            </TouchableOpacity>
-            <ChevronRight size={18} color={colors.slate400} />
-          </TouchableOpacity>
-        )}
+        contentContainerStyle={{ paddingBottom: 24 }}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={s.primary} />}
+        ListHeaderComponent={
+          <View style={{ marginBottom: 14 }}>
+            <ScreenHeader description={`${plural(categories.length, 'category')} · ${plural(totalSections, 'section')} · ${plural(totalItems, 'sub-category')} shoppers can browse`}>
+              <Button label="Add category" icon={Plus} onPress={() => setSheetOpen(true)} />
+            </ScreenHeader>
+          </View>
+        }
+        ListEmptyComponent={
+          <EmptyState
+            icon={FolderTree}
+            title="No categories yet"
+            description="Categories group your products in the shop menu. Add your first one to get started."
+          />
+        }
+        renderItem={({ item }) => {
+          const itemCount = item.sections.reduce((n, sec) => n + sec.items.length, 0);
+          return (
+            <Pressable
+              onPress={() => navigation.navigate('CategoryDetail', { categoryId: item.id })}
+              style={({ pressed }) => ({
+                marginHorizontal: 16,
+                marginBottom: 10,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                backgroundColor: s.card,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: s.border,
+                padding: 14,
+                opacity: pressed ? 0.85 : 1,
+              })}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${item.name}`}
+            >
+              <IconChip icon={FolderTree} tone="green" size={38} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontSize: 15, fontWeight: '600', color: s.title }}>{item.name}</Text>
+                {item.nameKin ? <Text style={{ fontSize: 12.5, color: s.muted, marginTop: 1 }}>{item.nameKin}</Text> : null}
+                <Text style={{ fontSize: 12.5, color: s.faint, marginTop: 3 }}>
+                  {plural(item.sections.length, 'section')} · {plural(itemCount, 'sub-category')}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => handleDelete(item)} hitSlop={8} style={{ padding: 6 }} accessibilityLabel={`Delete ${item.name}`}>
+                <Trash2 size={17} color={s.faint} />
+              </TouchableOpacity>
+              <ChevronRight size={17} color={s.faint} />
+            </Pressable>
+          );
+        }}
       />
 
-      <Modal visible={modalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>New Category</Text>
-            <FieldLabel>Name</FieldLabel>
-            <TextField value={newName} onChangeText={setNewName} placeholder="Category name" />
-            <View style={styles.kinLabelRow}>
-              <FieldLabel>Kinyarwanda Name (optional)</FieldLabel>
-              <TouchableOpacity style={styles.suggestButton} onPress={handleSuggestTranslation} disabled={isTranslating}>
-                {isTranslating ? <ActivityIndicator size="small" color={colors.accentText} /> : <Wand2 size={13} color={colors.accentText} />}
-                <Text style={styles.suggestButtonText}>Suggest</Text>
-              </TouchableOpacity>
-            </View>
-            <TextField value={newNameKin} onChangeText={setNewNameKin} placeholder="Izina mu Kinyarwanda" />
-            <View style={styles.modalButtons}>
-              <Button label="Cancel" variant="secondary" onPress={() => setModalVisible(false)} style={{ flex: 1 }} />
-              <Button label="Create" onPress={handleCreate} loading={isSaving} style={{ flex: 1 }} />
-            </View>
-          </View>
+      <Sheet
+        visible={sheetOpen}
+        onClose={closeSheet}
+        title="New category"
+        description="It appears in the shop menu once it has products."
+        footer={
+          <>
+            <Button label="Cancel" variant="secondary" onPress={closeSheet} style={{ flex: 1 }} />
+            <Button label="Create" onPress={handleCreate} loading={isSaving} style={{ flex: 1 }} />
+          </>
+        }
+      >
+        <FieldLabel>Name</FieldLabel>
+        <TextField value={newName} onChangeText={setNewName} placeholder="Category name" autoFocus />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          <FieldLabel hint="Optional. Shown when the shop is in Kinyarwanda.">Kinyarwanda name</FieldLabel>
+          <TouchableOpacity
+            onPress={handleSuggestTranslation}
+            disabled={isTranslating}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, marginBottom: 6 }}
+          >
+            {isTranslating ? <ActivityIndicator size="small" color={s.accent} /> : <Wand2 size={14} color={s.accent} />}
+            <Text style={{ fontSize: 13, fontWeight: '600', color: s.accent }}>Suggest</Text>
+          </TouchableOpacity>
         </View>
-      </Modal>
-    </SafeAreaView>
+        <TextField value={newNameKin} onChangeText={setNewNameKin} placeholder="e.g. Ikoranabuhanga" />
+      </Sheet>
+    </View>
   );
 };
-
-const createStyles = (colors: AppColors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.slate50 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
-  topBar: { padding: 16, backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.slate100 },
-  addButton: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.emerald800, borderRadius: 12, paddingVertical: 12 },
-  addButtonText: { color: colors.white, fontWeight: '800', fontSize: 13 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.slate100,
-    padding: 14,
-    marginBottom: 10,
-  },
-  cardName: { fontSize: 14, fontWeight: '800', color: colors.slate900 },
-  cardNameKin: { fontSize: 11.5, color: colors.slate400, marginTop: 1, fontStyle: 'italic' },
-  cardMeta: { fontSize: 11.5, color: colors.slate600, marginTop: 2 },
-  kinLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  suggestButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: colors.emerald50 },
-  suggestButtonText: { fontSize: 11, fontWeight: '700', color: colors.accentText },
-  modalOverlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: 24 },
-  modalCard: { backgroundColor: colors.white, borderRadius: 20, padding: 20 },
-  modalTitle: { fontSize: 17, fontWeight: '900', color: colors.slate900, marginBottom: 4 },
-  modalButtons: { flexDirection: 'row', gap: 10, marginTop: 20 },
-});
 
 export default AdminCategoriesScreen;

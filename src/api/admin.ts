@@ -201,3 +201,8 @@ export const markSubscriberRead = (id: string, token: string) =>
 export const fetchDismissedNotificationIds = (token: string) => apiFetch<{ ids: string[] }>('/notifications/dismissed', {}, token);
 export const dismissNotifications = (ids: string[], token: string) =>
   apiFetch<void>('/notifications/dismissed', { method: 'POST', body: JSON.stringify({ ids }) }, token);
+
+// POST /notifications/mark-all-read clears every unread flag the feed reads (orders, rider alerts,
+// deliveries, users, reviews, subscribers, returns) in one call - same as the website's button.
+export const markAllNotificationsRead = (token: string) =>
+  apiFetch<void>('/notifications/mark-all-read', { method: 'POST' }, token);

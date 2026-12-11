@@ -32,6 +32,7 @@ export const translations: Record<Language, Record<string, string>> = {
     product_in_stock: '{n} in stock',
     detail_reviews: 'Reviews',
     detail_select_color_size: 'Please select color and size',
+    detail_select_photo_size: 'Please select a size for this photo',
     detail_photo_out_of_stock: 'This photo is out of stock - pick another one.',
 
     auth_welcome_back: 'Welcome back!',
@@ -285,6 +286,7 @@ export const translations: Record<Language, Record<string, string>> = {
     product_in_stock: 'Hari {n}',
     detail_reviews: 'Ibitekerezo',
     detail_select_color_size: 'Nyamuneka hitamo ibara n\'ingano',
+    detail_select_photo_size: 'Nyamuneka hitamo ingano y\'iyi foto',
     detail_photo_out_of_stock: 'Iyi foto nta bihari - hitamo indi.',
 
     auth_welcome_back: 'Murakaza neza!',

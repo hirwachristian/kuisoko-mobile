@@ -12,6 +12,10 @@ interface SwipeableRowProps {
   children: React.ReactNode;
   onDelete: () => void;
   disabled?: boolean;
+  /** Edge-to-edge list rows: no rounded corners or gap between rows. */
+  flush?: boolean;
+  /** Label on the destructive action. */
+  deleteLabel?: string;
 }
 
 // Swipe-left-to-reveal, matching the common iOS/Android "swipe to delete" gesture: dragging a row
@@ -19,7 +23,7 @@ interface SwipeableRowProps {
 // of deleting immediately - the user explicitly asked for a confirm/cancel step, not an instant
 // delete-on-swipe. Built on PanResponder (no react-native-gesture-handler dependency - this app
 // doesn't have it installed, and one drag gesture doesn't need a whole gesture library).
-const SwipeableRow: React.FC<SwipeableRowProps> = ({ children, onDelete, disabled }) => {
+const SwipeableRow: React.FC<SwipeableRowProps> = ({ children, onDelete, disabled, flush, deleteLabel = 'Delete' }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
   const translateX = useRef(new Animated.Value(0)).current;
@@ -49,14 +53,14 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({ children, onDelete, disable
   const close = () => snapTo(0);
 
   return (
-    <View style={styles.wrap}>
+    <View style={flush ? styles.wrapFlush : styles.wrap}>
       <View style={styles.actionsLayer} pointerEvents={disabled ? 'none' : 'auto'}>
         <TouchableOpacity style={[styles.actionButton, styles.cancelButton]} onPress={close} activeOpacity={0.8}>
           <Text style={styles.cancelText}>Cancel</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[styles.actionButton, styles.deleteButton]} onPress={onDelete} activeOpacity={0.8}>
           <Trash2 size={16} color={colors.white} />
-          <Text style={styles.deleteText}>Delete</Text>
+          <Text style={styles.deleteText}>{deleteLabel}</Text>
         </TouchableOpacity>
       </View>
       <Animated.View style={{ transform: [{ translateX }] }} {...(disabled ? {} : panResponder.panHandlers)}>
@@ -68,6 +72,7 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({ children, onDelete, disable
 
 const createStyles = (colors: AppColors) => StyleSheet.create({
   wrap: { overflow: 'hidden', borderRadius: 16, marginBottom: 10 },
+  wrapFlush: { overflow: 'hidden' },
   actionsLayer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'flex-end' },
   actionButton: { width: CANCEL_WIDTH, alignItems: 'center', justifyContent: 'center', gap: 3 },
   cancelButton: { backgroundColor: colors.slate200 },

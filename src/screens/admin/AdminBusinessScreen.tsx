@@ -1,26 +1,37 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, Switch, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, Alert, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Trash2 } from 'lucide-react-native';
+import { Trash2, Send, Megaphone } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { fetchAppSettings, updateAppSettings, sendAnnouncement, fetchBanners, deactivateBanner } from '../../api/admin';
 import { AnnouncementBanner } from '../../types';
-import { AppColors } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { Card, SectionTitle, FieldLabel, TextField, Button, EmptyState } from '../../components/admin/ui';
+import {
+  ScreenHeader, LoadingScreen, Card, CardHeader, FieldLabel, TextField, Button, IconButton, EmptyState,
+  ToggleRow, Tabs, useAdminSurface, toneColors, shortDate,
+} from '../../components/admin/ui';
 import AdminPaymentMethods from '../../components/admin/AdminPaymentMethods';
+
+type Duration = 'none' | '1' | '6' | '24' | '72' | '168';
+const DURATIONS: { value: Duration; label: string }[] = [
+  { value: '1', label: '1 hour' },
+  { value: '6', label: '6 hours' },
+  { value: '24', label: '24 hours' },
+  { value: '72', label: '3 days' },
+  { value: '168', label: '7 days' },
+  { value: 'none', label: 'No expiry' },
+];
 
 const AdminBusinessScreen: React.FC = () => {
   const { token } = useAuth();
-  const { colors } = useAppTheme();
-  const styles = createStyles(colors);
+  const s = useAdminSurface();
   const [marketingEnabled, setMarketingEnabled] = useState(false);
   const [banners, setBanners] = useState<AnnouncementBanner[]>([]);
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [showAsBanner, setShowAsBanner] = useState(false);
-  const [bannerHours, setBannerHours] = useState('24');
+  const [duration, setDuration] = useState<Duration>('24');
   const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [isSavingToggle, setIsSavingToggle] = useState(false);
   const [isSending, setIsSending] = useState(false);
 
@@ -30,115 +41,162 @@ const AdminBusinessScreen: React.FC = () => {
     setBanners(fetched);
   }, []);
 
-  useFocusEffect(useCallback(() => { load().finally(() => setIsLoading(false)); }, [load]));
+  useFocusEffect(useCallback(() => { load().catch(() => {}).finally(() => setIsLoading(false)); }, [load]));
 
-  const handleToggleMarketing = async (value: boolean) => {
-    if (!token) return;
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load().catch(() => {});
+    setRefreshing(false);
+  };
+
+  const handleToggleMarketing = async () => {
+    if (!token || isSavingToggle) return;
+    const value = !marketingEnabled;
     setMarketingEnabled(value);
     setIsSavingToggle(true);
     try {
       await updateAppSettings({ marketingEmailsEnabled: value }, token);
     } catch (e) {
       setMarketingEnabled(!value);
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not update setting.');
+      Alert.alert('Could not update the setting', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setIsSavingToggle(false);
     }
   };
 
-  const handleSend = async () => {
-    if (!token || !subject.trim() || !message.trim()) {
-      Alert.alert('Missing fields', 'Subject and message are required.');
-      return;
-    }
-    setIsSending(true);
-    try {
-      const result = await sendAnnouncement({
-        subject: subject.trim(), message: message.trim(), showAsBanner,
-        bannerDurationHours: showAsBanner ? Number(bannerHours) || 24 : null,
-      }, token);
-      Alert.alert('Sent', `Emailed ${result.sent} of ${result.total} subscribers.`);
-      setSubject('');
-      setMessage('');
-      await load();
-    } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not send announcement.');
-    } finally {
-      setIsSending(false);
-    }
+  const canSend = marketingEnabled && !!subject.trim() && !!message.trim();
+
+  const handleSend = () => {
+    if (!token || !canSend) return;
+    Alert.alert('Send this announcement?', 'It will be emailed to every active newsletter subscriber.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Send', onPress: async () => {
+          setIsSending(true);
+          try {
+            const result = await sendAnnouncement({
+              subject: subject.trim(), message: message.trim(), showAsBanner,
+              bannerDurationHours: showAsBanner && duration !== 'none' ? Number(duration) : null,
+            }, token);
+            Alert.alert('Announcement sent', `Emailed ${result.sent} of ${result.total} subscribers.`);
+            setSubject('');
+            setMessage('');
+            setShowAsBanner(false);
+            await load();
+          } catch (e) {
+            Alert.alert('Could not send the announcement', e instanceof Error ? e.message : 'Please try again.');
+          } finally {
+            setIsSending(false);
+          }
+        },
+      },
+    ]);
   };
 
-  const handleDeactivateBanner = async (id: string) => {
-    if (!token) return;
-    await deactivateBanner(id, token);
-    await load();
+  const handleDeactivateBanner = (b: AnnouncementBanner) => {
+    Alert.alert('Turn off this banner?', 'Visitors will stop seeing it right away.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Turn off', style: 'destructive', onPress: async () => {
+          if (!token) return;
+          setBanners((prev) => prev.filter((x) => x.id !== b.id));
+          try {
+            await deactivateBanner(b.id, token);
+          } catch (e) {
+            Alert.alert('Could not turn off the banner', e instanceof Error ? e.message : 'Please try again.');
+          }
+          load().catch(() => {});
+        },
+      },
+    ]);
   };
 
-  if (isLoading) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={colors.emerald800} />
-      </View>
-    );
-  }
+  if (isLoading) return <LoadingScreen />;
+
+  const amber = toneColors('amber', s.isDark);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-      <SectionTitle>Payment Methods</SectionTitle>
-      <AdminPaymentMethods />
+    <ScrollView
+      style={{ flex: 1, backgroundColor: s.canvas }}
+      contentContainerStyle={{ paddingBottom: 40 }}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={s.primary} />}
+    >
+      <ScreenHeader description="Payment methods, newsletter announcements and site banners." />
 
-      <SectionTitle style={{ marginTop: 24 }}>Marketing</SectionTitle>
-      <Card style={styles.switchRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.switchLabel}>Push Alerts</Text>
-          <Text style={styles.switchDescription}>Allow sending marketing emails to newsletter subscribers</Text>
-        </View>
-        <Switch value={marketingEnabled} onValueChange={handleToggleMarketing} disabled={isSavingToggle} trackColor={{ true: colors.emerald800, false: colors.slate200 }} />
-      </Card>
+      <View style={{ padding: 16, gap: 16 }}>
+        <AdminPaymentMethods />
 
-      <SectionTitle style={{ marginTop: 24 }}>Send Announcement</SectionTitle>
-      <Card>
-        <FieldLabel>Subject</FieldLabel>
-        <TextField value={subject} onChangeText={setSubject} placeholder="Announcement subject" />
-        <FieldLabel>Message</FieldLabel>
-        <TextField value={message} onChangeText={setMessage} placeholder="Your message" multiline numberOfLines={4} style={{ height: 100, textAlignVertical: 'top' }} />
-        <View style={styles.switchRowInline}>
-          <Text style={styles.switchLabel}>Also show as site banner</Text>
-          <Switch value={showAsBanner} onValueChange={setShowAsBanner} trackColor={{ true: colors.emerald800, false: colors.slate200 }} />
-        </View>
-        {showAsBanner && (
-          <>
-            <FieldLabel>Banner duration (hours)</FieldLabel>
-            <TextField value={bannerHours} onChangeText={setBannerHours} keyboardType="numeric" placeholder="24" />
-          </>
-        )}
-        <Button label="Send Announcement" onPress={handleSend} loading={isSending} style={{ marginTop: 14 }} />
-      </Card>
+        <Card>
+          <CardHeader title="Notifications" />
+          <ToggleRow
+            label="Push alerts"
+            description="Lets you email discounts and specials to everyone on the newsletter."
+            value={marketingEnabled}
+            onToggle={handleToggleMarketing}
+            disabled={isSavingToggle}
+          />
+        </Card>
 
-      <SectionTitle style={{ marginTop: 24 }}>Active Banners</SectionTitle>
-      {banners.length === 0 ? (
-        <Card><EmptyState label="No active banners" /></Card>
-      ) : (
-        banners.map((b) => (
-          <Card key={b.id} style={styles.bannerRow}>
-            <Text style={styles.bannerText} numberOfLines={2}>{b.message}</Text>
-            <TouchableOpacity onPress={() => handleDeactivateBanner(b.id)}><Trash2 size={16} color={colors.rose500} /></TouchableOpacity>
-          </Card>
-        ))
-      )}
+        <Card>
+          <CardHeader
+            title="Send announcement"
+            description="Email a discount or special offer to every active newsletter subscriber."
+          />
+          {!marketingEnabled ? (
+            <View style={{ borderRadius: 10, borderWidth: 1, borderColor: amber.border, backgroundColor: amber.bg, padding: 12, marginBottom: 12 }}>
+              <Text style={{ fontSize: 13, color: amber.fg, lineHeight: 18 }}>Turn on Push alerts above to send announcements.</Text>
+            </View>
+          ) : null}
+          <FieldLabel>Subject</FieldLabel>
+          <TextField value={subject} onChangeText={setSubject} placeholder="20% off this weekend only!" />
+          <FieldLabel>Message</FieldLabel>
+          <TextField
+            value={message}
+            onChangeText={setMessage}
+            placeholder="Tell your subscribers what's new…"
+            multiline
+            style={{ minHeight: 110, textAlignVertical: 'top' }}
+          />
+          <ToggleRow
+            label="Also show as a site banner"
+            description="Shown above the navbar to every visitor as “Subject: Message”."
+            value={showAsBanner}
+            onToggle={() => setShowAsBanner((v) => !v)}
+          />
+          {showAsBanner ? (
+            <View style={{ marginBottom: 4 }}>
+              <FieldLabel hint="Visitors can't dismiss it">Banner duration</FieldLabel>
+              <Tabs value={duration} onChange={setDuration} items={DURATIONS} />
+            </View>
+          ) : null}
+          <Button label={isSending ? 'Sending…' : 'Send announcement'} icon={Send} onPress={handleSend} loading={isSending} disabled={!canSend} style={{ marginTop: 12 }} />
+        </Card>
+
+        <Card>
+          <CardHeader
+            title={`Live site banners${banners.length ? ` · ${banners.length}` : ''}`}
+            description="Several can be live at once. Only you can remove one early."
+          />
+          {banners.length === 0 ? (
+            <EmptyState compact icon={Megaphone} title="No live banners" description="Send an announcement with “Also show as a site banner” turned on." />
+          ) : (
+            <View style={{ borderWidth: 1, borderColor: s.border, borderRadius: 12, overflow: 'hidden' }}>
+              {banners.map((b, i) => (
+                <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: s.divider }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={3} style={{ fontSize: 13.5, color: s.body, lineHeight: 19 }}>{b.message}</Text>
+                    <Text style={{ fontSize: 12, color: s.faint, marginTop: 3 }}>{b.expiresAt ? `Expires ${shortDate(b.expiresAt)}` : 'No expiry'}</Text>
+                  </View>
+                  <IconButton icon={Trash2} label="Turn off banner" variant="danger" size={34} onPress={() => handleDeactivateBanner(b)} />
+                </View>
+              ))}
+            </View>
+          )}
+        </Card>
+      </View>
     </ScrollView>
   );
 };
-
-const createStyles = (colors: AppColors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.slate50 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
-  switchRow: { flexDirection: 'row', alignItems: 'center' },
-  switchRowInline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 },
-  switchLabel: { fontSize: 14, fontWeight: '700', color: colors.slate900 },
-  switchDescription: { fontSize: 11.5, color: colors.slate600, marginTop: 2 },
-  bannerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 },
-  bannerText: { flex: 1, fontSize: 13, color: colors.slate700 },
-});
 
 export default AdminBusinessScreen;

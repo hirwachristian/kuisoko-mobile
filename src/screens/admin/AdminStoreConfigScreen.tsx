@@ -1,26 +1,28 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Modal, Switch } from 'react-native';
+import { View, Text, ScrollView, Alert, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Plus, Trash2, Pencil } from 'lucide-react-native';
+import { Plus, Trash2, Pencil, Truck, Gift } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import {
   fetchShippingZones, createShippingZone, updateShippingZone, deleteShippingZone,
   fetchFreeShippingThreshold, updateFreeShippingThreshold,
 } from '../../api/admin';
 import { ShippingZone } from '../../types';
-import { AppColors } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { Card, SectionTitle, FieldLabel, TextField, Button, EmptyState } from '../../components/admin/ui';
+import {
+  ScreenHeader, LoadingScreen, Card, CardHeader, FieldLabel, TextField, Button, IconButton, EmptyState,
+  Badge, ToggleRow, Sheet, LinkButton, useAdminSurface, formatRwf,
+} from '../../components/admin/ui';
 
 const AdminStoreConfigScreen: React.FC = () => {
   const { token } = useAuth();
-  const { colors } = useAppTheme();
-  const styles = createStyles(colors);
+  const s = useAdminSurface();
   const [zones, setZones] = useState<ShippingZone[]>([]);
   const [threshold, setThreshold] = useState('0');
+  const [savedThreshold, setSavedThreshold] = useState('0');
   const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [isSavingThreshold, setIsSavingThreshold] = useState(false);
-  const [modalVisible, setModalVisible] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [editingZone, setEditingZone] = useState<ShippingZone | null>(null);
   const [name, setName] = useState('');
   const [districts, setDistricts] = useState('');
@@ -33,146 +35,198 @@ const AdminStoreConfigScreen: React.FC = () => {
       fetchShippingZones(),
       fetchFreeShippingThreshold(),
     ]);
-    setZones(fetchedZones);
+    // Default zone first, then alphabetical - same order the website shows.
+    setZones([...fetchedZones].sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name)));
     setThreshold(String(freeShippingThreshold));
+    setSavedThreshold(String(freeShippingThreshold));
   }, []);
 
-  useFocusEffect(useCallback(() => { load().finally(() => setIsLoading(false)); }, [load]));
+  useFocusEffect(useCallback(() => { load().catch(() => {}).finally(() => setIsLoading(false)); }, [load]));
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load().catch(() => {});
+    setRefreshing(false);
+  };
 
   const handleSaveThreshold = async () => {
     if (!token) return;
+    const value = Number(threshold);
+    if (isNaN(value) || value < 0) {
+      Alert.alert('Check the amount', 'Enter 0 or a positive number.');
+      return;
+    }
     setIsSavingThreshold(true);
     try {
-      await updateFreeShippingThreshold(Number(threshold) || 0, token);
+      await updateFreeShippingThreshold(value, token);
+      setSavedThreshold(String(value));
+      setThreshold(String(value));
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not save.');
+      Alert.alert('Could not save the threshold', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setIsSavingThreshold(false);
     }
   };
 
-  const openNewZone = () => {
-    setEditingZone(null);
-    setName('');
-    setDistricts('');
-    setFee('');
-    setIsDefault(false);
-    setModalVisible(true);
+  const openZone = (z: ShippingZone | null) => {
+    setEditingZone(z);
+    setName(z?.name ?? '');
+    setDistricts(z ? z.districts.join(', ') : '');
+    setFee(z ? String(z.fee) : '');
+    setIsDefault(z?.isDefault ?? zones.length === 0);
+    setSheetOpen(true);
   };
 
-  const openEditZone = (z: ShippingZone) => {
-    setEditingZone(z);
-    setName(z.name);
-    setDistricts(z.districts.join(', '));
-    setFee(String(z.fee));
-    setIsDefault(z.isDefault);
-    setModalVisible(true);
-  };
+  const feeNumber = Number(fee);
+  const zoneValid = !!name.trim() && fee.trim() !== '' && !isNaN(feeNumber) && feeNumber >= 0;
 
   const handleSaveZone = async () => {
-    if (!token || !name.trim() || !fee) return;
+    if (!token || !zoneValid) return;
     setIsSaving(true);
-    const payload = { name: name.trim(), districts: districts.split(',').map((d) => d.trim()).filter(Boolean), fee: Number(fee), isDefault };
+    const payload = { name: name.trim(), districts: districts.split(',').map((d) => d.trim()).filter(Boolean), fee: feeNumber, isDefault };
     try {
       if (editingZone) await updateShippingZone(editingZone.id, payload, token);
       else await createShippingZone(payload, token);
-      setModalVisible(false);
+      setSheetOpen(false);
       await load();
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not save zone.');
+      Alert.alert('Could not save the zone', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleDeleteZone = (z: ShippingZone) => {
-    Alert.alert('Delete zone', `Delete "${z.name}"?`, [
+    Alert.alert('Delete this zone?', `“${z.name}” will be removed. Customers in its districts will pay the default zone's fee.`, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: async () => { if (!token) return; await deleteShippingZone(z.id, token); await load(); } },
+      {
+        text: 'Delete', style: 'destructive', onPress: async () => {
+          if (!token) return;
+          try {
+            await deleteShippingZone(z.id, token);
+            setSheetOpen(false);
+            await load();
+          } catch (e) {
+            Alert.alert('Could not delete the zone', e instanceof Error ? e.message : 'Please try again.');
+          }
+        },
+      },
     ]);
   };
 
-  if (isLoading) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={colors.emerald800} />
-      </View>
-    );
-  }
+  const handleMakeDefault = async (z: ShippingZone) => {
+    if (!token) return;
+    setZones((prev) => prev.map((x) => ({ ...x, isDefault: x.id === z.id })));
+    try {
+      await updateShippingZone(z.id, { name: z.name, districts: z.districts, fee: z.fee, isDefault: true }, token);
+      await load();
+    } catch (e) {
+      Alert.alert('Could not change the default zone', e instanceof Error ? e.message : 'Please try again.');
+      load().catch(() => {});
+    }
+  };
+
+  if (isLoading) return <LoadingScreen />;
+
+  const thresholdNumber = Number(savedThreshold) || 0;
+  const thresholdDirty = threshold.trim() !== savedThreshold;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-      <SectionTitle>Free Shipping Threshold</SectionTitle>
-      <Card>
-        <FieldLabel>Minimum order for free shipping (RWF)</FieldLabel>
-        <TextField value={threshold} onChangeText={setThreshold} keyboardType="numeric" placeholder="0" />
-        <Button label="Save Threshold" onPress={handleSaveThreshold} loading={isSavingThreshold} style={{ marginTop: 14 }} />
-      </Card>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: s.canvas }}
+      contentContainerStyle={{ paddingBottom: 40 }}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={s.primary} />}
+    >
+      <ScreenHeader description="Shipping zones and the free-shipping amount customers see at checkout." />
 
-      <View style={styles.zonesHeader}>
-        <SectionTitle style={{ marginBottom: 0 }}>Shipping Zones</SectionTitle>
-        <TouchableOpacity onPress={openNewZone} style={styles.addIconButton}>
-          <Plus size={16} color={colors.white} />
-        </TouchableOpacity>
-      </View>
-      {zones.length === 0 ? (
-        <Card><EmptyState label="No shipping zones yet" /></Card>
-      ) : (
-        zones.map((z) => (
-          <Card key={z.id} style={{ marginBottom: 10 }}>
-            <View style={styles.zoneTop}>
-              <Text style={styles.zoneName}>{z.name}{z.isDefault ? '  (default)' : ''}</Text>
-              <View style={{ flexDirection: 'row', gap: 14 }}>
-                <TouchableOpacity onPress={() => openEditZone(z)}><Pencil size={15} color={colors.slate600} /></TouchableOpacity>
-                <TouchableOpacity onPress={() => handleDeleteZone(z)}><Trash2 size={15} color={colors.rose500} /></TouchableOpacity>
-              </View>
+      <View style={{ padding: 16, gap: 16 }}>
+        <Card>
+          <CardHeader
+            title="Shipping zones"
+            description="A flat fee per set of districts. Districts not listed in any zone use the default zone's fee."
+            actions={<IconButton icon={Plus} label="Add zone" variant="primary" size={36} onPress={() => openZone(null)} />}
+          />
+          {zones.length === 0 ? (
+            <EmptyState compact icon={Truck} title="No shipping zones yet" description="Add a zone so checkout can charge delivery."
+              action={<Button label="Add zone" icon={Plus} size="sm" onPress={() => openZone(null)} />} />
+          ) : (
+            <View style={{ borderWidth: 1, borderColor: s.border, borderRadius: 12, overflow: 'hidden' }}>
+              {zones.map((z, i) => (
+                <View key={z.id} style={{ padding: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: s.divider, gap: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <Text style={{ fontSize: 14, fontWeight: '600', color: s.title }}>{z.name}</Text>
+                        {z.isDefault ? <Badge tone="green">Default</Badge> : null}
+                      </View>
+                      <Text style={{ fontSize: 12.5, color: s.muted, marginTop: 3, lineHeight: 17 }}>
+                        {z.districts.length > 0 ? z.districts.join(', ') : 'Fallback for any unlisted district'}
+                      </Text>
+                    </View>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: s.title }}>{z.fee === 0 ? 'Free' : formatRwf(z.fee)}</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    {!z.isDefault ? <LinkButton label="Make default" onPress={() => handleMakeDefault(z)} /> : null}
+                    <View style={{ flex: 1 }} />
+                    <IconButton icon={Pencil} label={`Edit ${z.name}`} size={32} onPress={() => openZone(z)} />
+                    <IconButton icon={Trash2} label={`Delete ${z.name}`} variant="danger" size={32} onPress={() => handleDeleteZone(z)} />
+                  </View>
+                </View>
+              ))}
             </View>
-            <Text style={styles.zoneFee}>RWF {z.fee.toLocaleString()}</Text>
-            {z.districts.length > 0 && <Text style={styles.zoneDistricts}>{z.districts.join(', ')}</Text>}
-          </Card>
-        ))
-      )}
+          )}
+        </Card>
 
-      <Modal visible={modalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{editingZone ? 'Edit Zone' : 'New Zone'}</Text>
-            <FieldLabel>Name</FieldLabel>
-            <TextField value={name} onChangeText={setName} placeholder="e.g. Kigali" />
-            <FieldLabel>Districts (comma-separated)</FieldLabel>
-            <TextField value={districts} onChangeText={setDistricts} placeholder="Gasabo, Kicukiro, Nyarugenge" />
-            <FieldLabel>Fee (RWF)</FieldLabel>
-            <TextField value={fee} onChangeText={setFee} keyboardType="numeric" placeholder="0" />
-            <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>Default Zone</Text>
-              <Switch value={isDefault} onValueChange={setIsDefault} trackColor={{ true: colors.emerald800, false: colors.slate200 }} />
-            </View>
-            <View style={styles.modalButtons}>
-              <Button label="Cancel" variant="secondary" onPress={() => setModalVisible(false)} style={{ flex: 1 }} />
-              <Button label="Save" onPress={handleSaveZone} loading={isSaving} style={{ flex: 1 }} />
-            </View>
+        <Card>
+          <CardHeader
+            title="Free shipping"
+            description="Orders with a subtotal at or above this amount ship free, whatever the zone. Use 0 to turn it off."
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+            <Gift size={16} color={thresholdNumber > 0 ? s.accent : s.faint} />
+            <Text style={{ flex: 1, fontSize: 13, color: thresholdNumber > 0 ? s.accent : s.muted }}>
+              {thresholdNumber > 0 ? `Free shipping from ${formatRwf(thresholdNumber)}` : 'Free shipping is off'}
+            </Text>
           </View>
-        </View>
-      </Modal>
+          <FieldLabel>Minimum order (RWF)</FieldLabel>
+          <TextField value={threshold} onChangeText={setThreshold} keyboardType="numeric" placeholder="0 = off" />
+          <Button label="Save threshold" onPress={handleSaveThreshold} loading={isSavingThreshold} disabled={!thresholdDirty} style={{ marginTop: 12 }} />
+        </Card>
+      </View>
+
+      <Sheet
+        visible={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        title={editingZone ? 'Edit zone' : 'New zone'}
+        description="Customers in these districts pay this delivery fee."
+        footer={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button label="Cancel" variant="secondary" onPress={() => setSheetOpen(false)} style={{ flex: 1 }} />
+            <Button label={editingZone ? 'Save zone' : 'Add zone'} onPress={handleSaveZone} loading={isSaving} disabled={!zoneValid} style={{ flex: 1 }} />
+          </View>
+        }
+      >
+        <FieldLabel>Zone name</FieldLabel>
+        <TextField value={name} onChangeText={setName} placeholder="e.g. Northern Province" />
+        <FieldLabel hint="Comma separated">Districts</FieldLabel>
+        <TextField value={districts} onChangeText={setDistricts} placeholder="e.g. Musanze, Gicumbi" />
+        <FieldLabel hint="0 = free delivery">Fee (RWF)</FieldLabel>
+        <TextField value={fee} onChangeText={setFee} keyboardType="numeric" placeholder="0" />
+        <ToggleRow
+          label="Default zone"
+          description="Used for any district that isn't in another zone."
+          value={isDefault}
+          onToggle={() => setIsDefault((v) => !v)}
+        />
+        {editingZone ? (
+          <View style={{ marginTop: 4 }}>
+            <LinkButton label="Delete this zone" tone="danger" icon={Trash2} onPress={() => handleDeleteZone(editingZone)} />
+          </View>
+        ) : null}
+      </Sheet>
     </ScrollView>
   );
 };
-
-const createStyles = (colors: AppColors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.slate50 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
-  zonesHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 24 },
-  addIconButton: { width: 30, height: 30, borderRadius: 9, backgroundColor: colors.emerald800, alignItems: 'center', justifyContent: 'center' },
-  zoneTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  zoneName: { fontSize: 14, fontWeight: '800', color: colors.slate900 },
-  zoneFee: { fontSize: 13, fontWeight: '700', color: colors.accentText },
-  zoneDistricts: { fontSize: 11.5, color: colors.slate600, marginTop: 4 },
-  switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 },
-  switchLabel: { fontSize: 14, fontWeight: '700', color: colors.slate900 },
-  modalOverlay: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: 24 },
-  modalCard: { backgroundColor: colors.white, borderRadius: 20, padding: 20 },
-  modalTitle: { fontSize: 17, fontWeight: '900', color: colors.slate900, marginBottom: 4 },
-  modalButtons: { flexDirection: 'row', gap: 10, marginTop: 20 },
-});
 
 export default AdminStoreConfigScreen;

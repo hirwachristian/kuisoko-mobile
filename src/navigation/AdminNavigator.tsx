@@ -6,6 +6,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../context/ThemeContext';
 import { AdminNotificationsProvider, useAdminNotifications } from '../context/AdminNotificationsContext';
 import TabBarIcon from '../components/TabBarIcon';
+import { AdminScope, useAdminSurface } from '../components/admin/ui';
+
+// One header style for every admin stack, matching the website admin's page header: white bar,
+// slate hairline, bold (not black-weight) title, slate-50 canvas behind each screen.
+const useAdminStackOptions = () => {
+  const s = useAdminSurface();
+  return {
+    headerTintColor: s.title,
+    headerStyle: { backgroundColor: s.card },
+    headerTitleStyle: { fontWeight: '700' as const, fontSize: 17, color: s.title },
+    headerShadowVisible: true,
+    headerBackTitle: 'Back',
+    contentStyle: { backgroundColor: s.canvas },
+  };
+};
 
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 import AdminOrdersScreen from '../screens/admin/AdminOrdersScreen';
@@ -60,13 +75,7 @@ export type AdminMoreStackParamList = {
 
 const OrdersStack = createNativeStackNavigator<AdminOrdersStackParamList>();
 const OrdersStackNavigator = () => {
-  const { colors } = useAppTheme();
-  const stackScreenOptions = {
-    headerTintColor: colors.slate900,
-    headerStyle: { backgroundColor: colors.white },
-    headerTitleStyle: { fontWeight: '800' as const },
-    headerShadowVisible: true,
-  };
+  const stackScreenOptions = useAdminStackOptions();
   return (
     <OrdersStack.Navigator screenOptions={stackScreenOptions}>
       <OrdersStack.Screen name="OrdersList" component={AdminOrdersScreen} options={{ title: 'Orders' }} />
@@ -77,13 +86,7 @@ const OrdersStackNavigator = () => {
 
 const ProductsStack = createNativeStackNavigator<AdminProductsStackParamList>();
 const ProductsStackNavigator = () => {
-  const { colors } = useAppTheme();
-  const stackScreenOptions = {
-    headerTintColor: colors.slate900,
-    headerStyle: { backgroundColor: colors.white },
-    headerTitleStyle: { fontWeight: '800' as const },
-    headerShadowVisible: true,
-  };
+  const stackScreenOptions = useAdminStackOptions();
   return (
     <ProductsStack.Navigator screenOptions={stackScreenOptions}>
       <ProductsStack.Screen name="ProductsList" component={AdminProductsScreen} options={{ title: 'Products' }} />
@@ -94,13 +97,7 @@ const ProductsStackNavigator = () => {
 
 const UsersStack = createNativeStackNavigator<AdminUsersStackParamList>();
 const UsersStackNavigator = () => {
-  const { colors } = useAppTheme();
-  const stackScreenOptions = {
-    headerTintColor: colors.slate900,
-    headerStyle: { backgroundColor: colors.white },
-    headerTitleStyle: { fontWeight: '800' as const },
-    headerShadowVisible: true,
-  };
+  const stackScreenOptions = useAdminStackOptions();
   return (
     <UsersStack.Navigator screenOptions={stackScreenOptions}>
       <UsersStack.Screen name="UsersList" component={AdminUsersScreen} options={{ title: 'Users' }} />
@@ -111,13 +108,7 @@ const UsersStackNavigator = () => {
 
 const MoreStack = createNativeStackNavigator<AdminMoreStackParamList>();
 const MoreStackNavigator = () => {
-  const { colors } = useAppTheme();
-  const stackScreenOptions = {
-    headerTintColor: colors.slate900,
-    headerStyle: { backgroundColor: colors.white },
-    headerTitleStyle: { fontWeight: '800' as const },
-    headerShadowVisible: true,
-  };
+  const stackScreenOptions = useAdminStackOptions();
   return (
     <MoreStack.Navigator screenOptions={stackScreenOptions}>
       <MoreStack.Screen name="MoreMenu" component={AdminMoreMenuScreen} options={{ title: 'More' }} />
@@ -141,7 +132,7 @@ const MoreStackNavigator = () => {
 const Tab = createBottomTabNavigator();
 
 const AdminTabs: React.FC = () => {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { pendingOrdersCount, unreadUsersCount, moreCount } = useAdminNotifications();
   // The default tab bar height/padding ignores the device's safe-area inset, so on phones with a
@@ -152,12 +143,12 @@ const AdminTabs: React.FC = () => {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.accentText,
+        tabBarActiveTintColor: isDark ? '#34d399' : '#047857',
         tabBarInactiveTintColor: colors.slate400,
         tabBarStyle: {
           borderTopWidth: 1,
-          borderTopColor: colors.slate100,
-          backgroundColor: colors.white,
+          borderTopColor: isDark ? '#1e293b' : '#e2e8f0',
+          backgroundColor: isDark ? '#0f172a' : '#ffffff',
           height: 58 + bottomPadding,
           paddingBottom: bottomPadding,
           paddingTop: 10,
@@ -167,7 +158,7 @@ const AdminTabs: React.FC = () => {
           shadowRadius: 8,
           elevation: 8,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '700', marginTop: 2 },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginTop: 2 },
         tabBarItemStyle: { paddingTop: 2 },
       }}
     >
@@ -181,9 +172,11 @@ const AdminTabs: React.FC = () => {
 };
 
 const AdminNavigator: React.FC = () => (
-  <AdminNotificationsProvider>
-    <AdminTabs />
-  </AdminNotificationsProvider>
+  <AdminScope>
+    <AdminNotificationsProvider>
+      <AdminTabs />
+    </AdminNotificationsProvider>
+  </AdminScope>
 );
 
 export default AdminNavigator;

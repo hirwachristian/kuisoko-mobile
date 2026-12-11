@@ -319,7 +319,7 @@ const ShopScreen: React.FC<Props> = ({ route, navigation }) => {
                 <ChevronRight size={16} color={colors.slate700} />
               </TouchableOpacity>
             </View>
-          ) : null
+          ) : undefined
         }
       />
 
