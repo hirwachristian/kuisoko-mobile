@@ -164,7 +164,7 @@ const AdminVariantManager: React.FC<AdminVariantManagerProps> = ({ variants, onC
     <View>
       <View style={styles.bulkCard}>
         <View style={styles.bulkHeader}>
-          <Wand2 size={15} color={colors.emerald800} />
+          <Wand2 size={15} color={colors.accentText} />
           <Text style={styles.bulkTitle}>Bulk Generate Variants</Text>
         </View>
         <Text style={styles.bulkHint}>
@@ -372,13 +372,13 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     backgroundColor: colors.emerald50, borderWidth: 1, borderColor: colors.emerald100, borderRadius: 16, padding: 14,
   },
   bulkHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
-  bulkTitle: { fontSize: 13, fontWeight: '800', color: colors.emerald800 },
-  bulkHint: { fontSize: 11.5, color: colors.emerald800, lineHeight: 15, marginBottom: 4 },
-  bulkLabel: { fontSize: 11.5, fontWeight: '700', color: colors.emerald800, marginBottom: 6, marginTop: 8 },
+  bulkTitle: { fontSize: 13, fontWeight: '800', color: colors.accentText },
+  bulkHint: { fontSize: 11.5, color: colors.accentText, lineHeight: 15, marginBottom: 4 },
+  bulkLabel: { fontSize: 11.5, fontWeight: '700', color: colors.accentText, marginBottom: 6, marginTop: 8 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   colorChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.emerald100 },
-  colorChipSelected: { backgroundColor: colors.emerald800, borderColor: colors.emerald800 },
-  colorChipText: { fontSize: 11.5, fontWeight: '700', color: colors.emerald800 },
+  colorChipSelected: { backgroundColor: '#059669', borderColor: '#059669' },
+  colorChipText: { fontSize: 11.5, fontWeight: '700', color: colors.accentText },
   colorChipTextSelected: { color: colors.white },
   sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
   sectionHeading: { fontSize: 13, fontWeight: '800', color: colors.slate700 },

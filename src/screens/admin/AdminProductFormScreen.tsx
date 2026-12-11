@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity, Switch, Alert, ActivityIndicator, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity, Alert, ActivityIndicator, Linking } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { Picker } from '@react-native-picker/picker';
@@ -10,7 +10,7 @@ import { fetchProduct, createProduct, updateProduct, deleteProduct, uploadFile, 
 import { ProductVariant, Category } from '../../types';
 import { AppColors } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
-import { Card, FieldLabel, TextField, Button, SectionTitle } from '../../components/admin/ui';
+import { Card, FieldLabel, TextField, Button, SectionTitle, ToggleRow, LinkButton, LoadingScreen, useAdminSurface } from '../../components/admin/ui';
 import AdminVariantManager from '../../components/admin/AdminVariantManager';
 import AdminImageStockManager from '../../components/admin/AdminImageStockManager';
 import AdminImageDetailsManager from '../../components/admin/AdminImageDetailsManager';
@@ -49,6 +49,8 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
   const { token } = useAuth();
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
+  React.useLayoutEffect(() => { navigation.setOptions({ title: isEditing ? 'Edit product' : 'Add product' }); }, [navigation, isEditing]);
+  const s = useAdminSurface();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [name, setName] = useState('');
@@ -322,17 +324,11 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
     ]);
   };
 
-  if (isLoading) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={colors.emerald800} />
-      </View>
-    );
-  }
+  if (isLoading) return <LoadingScreen />;
 
   return (
     <>
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+    <ScrollView style={[styles.container, { backgroundColor: s.canvas }]} contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <SectionTitle>Images</SectionTitle>
       {images.length > 0 && (
         <Text style={styles.variantHint}>Tap the star on one or more photos to use them as this product's card/listing thumbnail. None selected uses the first photo.</Text>
@@ -356,7 +352,7 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
           );
         })}
         <TouchableOpacity style={styles.addImageButton} onPress={() => setIsImageSheetVisible(true)} disabled={isUploading}>
-          {isUploading ? <ActivityIndicator color={colors.emerald800} /> : <Plus size={22} color={colors.emerald800} />}
+          {isUploading ? <ActivityIndicator color={'#059669'} /> : <Plus size={22} color={'#059669'} />}
         </TouchableOpacity>
       </View>
 
@@ -432,21 +428,16 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
         <FieldLabel>Stock</FieldLabel>
         <TextField value={stock} onChangeText={setStock} placeholder="0" keyboardType="numeric" />
 
-        <View style={styles.switchRow}>
-          <Text style={styles.switchLabel}>Featured product</Text>
-          <Switch value={featured} onValueChange={setFeatured} trackColor={{ true: colors.emerald800, false: colors.slate200 }} />
+        <View style={{ marginTop: 8 }}>
+          <ToggleRow label="Featured product" description="Shown in the featured section of the shop." value={featured} onToggle={() => setFeatured((v) => !v)} />
+          <ToggleRow label="Allow group buying" description="Shoppers can team up to buy this product together." value={groupBuyEnabled} onToggle={() => setGroupBuyEnabled((v) => !v)} />
+          <ToggleRow
+            label="Single product (multiple angles)"
+            description="On: the photos are views of one item, so Add to Cart always uses the first photo. Turn off only if the product has no colors, sizes or per-image stock but the photo on screen should be the one added to the cart."
+            value={isSingleProduct}
+            onToggle={() => setIsSingleProduct((v) => !v)}
+          />
         </View>
-        <View style={styles.switchRow}>
-          <Text style={styles.switchLabel}>Allow group buying</Text>
-          <Switch value={groupBuyEnabled} onValueChange={setGroupBuyEnabled} trackColor={{ true: colors.emerald800, false: colors.slate200 }} />
-        </View>
-        <View style={styles.switchRow}>
-          <Text style={styles.switchLabel}>Single product (multiple angles)</Text>
-          <Switch value={isSingleProduct} onValueChange={setIsSingleProduct} trackColor={{ true: colors.emerald800, false: colors.slate200 }} />
-        </View>
-        <Text style={styles.variantHint}>
-          On (default): these photos are all views of one item - Add to Cart/Buy Now always use the first photo, no matter which one the shopper is looking at. Turn off only if this product has no colors/sizes or per-image stock below, but whichever photo is on screen should still be the one added to the cart.
-        </Text>
       </Card>
 
       <SectionTitle style={{ marginTop: 20 }}>Variants</SectionTitle>
@@ -478,8 +469,12 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
         defaultDescription={description}
       />
 
-      <Button label={isEditing ? 'Save Changes' : 'Create Product'} onPress={handleSave} loading={isSaving} style={{ marginTop: 24 }} />
-      {isEditing && <Button label="Delete Product" variant="danger" onPress={handleDelete} style={{ marginTop: 12 }} />}
+      <Button label={isEditing ? 'Save changes' : 'Create product'} onPress={handleSave} loading={isSaving} style={{ marginTop: 24 }} />
+      {isEditing && (
+        <View style={{ marginTop: 16, alignItems: 'center' }}>
+          <LinkButton label="Delete this product" tone="danger" onPress={handleDelete} />
+        </View>
+      )}
     </ScrollView>
 
     <AttachmentSourceSheet
@@ -514,7 +509,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   imageRemove: { position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.rose500, alignItems: 'center', justifyContent: 'center' },
   imageStar: { position: 'absolute', bottom: -6, left: -6, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.slate200, alignItems: 'center', justifyContent: 'center' },
   imageStarActive: { backgroundColor: colors.amber800, borderColor: colors.amber800 },
-  addImageButton: { width: 72, height: 72, borderRadius: 12, borderWidth: 2, borderColor: colors.emerald800, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  addImageButton: { width: 72, height: 72, borderRadius: 12, borderWidth: 2, borderColor: '#059669', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   pickerWrap: { marginHorizontal: -8, borderWidth: 1, borderColor: colors.slate200, borderRadius: 12 },
   rowGap: { flexDirection: 'row', gap: 12 },
   switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 },

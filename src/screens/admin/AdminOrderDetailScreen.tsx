@@ -1,44 +1,48 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, Image, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, Alert, Image, Linking, Pressable } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { ClipboardList, Truck, MapPin, Package, FileText, Trash2 } from 'lucide-react-native';
+import {
+  Truck, MapPin, Package, FileText, Trash2, User as UserIcon, Phone, Mail, CreditCard, CheckCircle2, Download, Send, Clock,
+} from 'lucide-react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext';
 import { useAdminNotifications } from '../../context/AdminNotificationsContext';
 import { fetchOrder, updateOrderStatus, confirmOrderPayment, assignOrderRider, deleteOrder, fetchUsers, sendInvoice, markOrderRead } from '../../api/admin';
 import { buildInvoiceHtml } from '../../utils/invoice';
 import { Order, OrderStatus, User } from '../../types';
-import { AppColors } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { Card, SectionTitle, FieldLabel, StatusBadge, Button } from '../../components/admin/ui';
+import {
+  Card, CardHeader, Button, LinkButton, OrderStatusBadge, PaymentStatusBadge, Tabs, InfoRow, LoadingScreen, Badge,
+  useAdminSurface, ORDER_STATUS_HEX, formatRwf,
+} from '../../components/admin/ui';
 import type { AdminOrdersStackParamList } from '../../navigation/AdminNavigator';
 
 type Props = NativeStackScreenProps<AdminOrdersStackParamList, 'OrderDetail'>;
 
-// The store deals exclusively in RWF - order.currency is a nullable free-text DB column that's
-// almost never actually set at order-creation time, so a default parameter can't rescue it (only
-// `undefined` falls through to a default, and this column comes back as an explicit `null`). That
-// mismatch was rendering literal "null 12,000" instead of "RWF 12,000" on this screen.
-const formatPrice = (value: number) => `RWF ${Math.round(value).toLocaleString()}`;
-const statuses: OrderStatus[] = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Returned'];
+const STATUSES: OrderStatus[] = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Returned'];
+
+const fullDate = (iso: string) => {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-GB', { timeZone: 'Africa/Kigali', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
 
 const AdminOrderDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   const { orderId } = route.params;
   const { token, user: currentUser } = useAuth();
-  const { colors } = useAppTheme();
+  const s = useAdminSurface();
   const { refresh: refreshAdminNotifications } = useAdminNotifications();
-  const styles = createStyles(colors);
   const [order, setOrder] = useState<Order | null>(null);
   const [riders, setRiders] = useState<User[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [isConfirmingPayment, setIsConfirmingPayment] = useState(false);
   const [isGeneratingInvoice, setIsGeneratingInvoice] = useState(false);
   const [isSendingInvoice, setIsSendingInvoice] = useState(false);
 
-  // Ports frontend/pages/AdminManageOrders.tsx's handleViewDetails: opening an order always marks
-  // it read (clears the bell), and a still-Pending order is bumped to Processing - it's that status
-  // change, not the read flag, that decrements the Orders tab's badge (which counts Pending orders).
+  // Same as the website's handleViewDetails: opening an order marks it read (clears the bell), and
+  // a still-Pending order moves to Processing - that status change is what lowers the Orders tab
+  // badge (which counts Pending orders).
   const load = useCallback(async () => {
     if (!token) return;
     const [{ order: o }, { users }] = await Promise.all([fetchOrder(orderId, token), fetchUsers(token)]);
@@ -53,42 +57,61 @@ const AdminOrderDetailScreen: React.FC<Props> = ({ route, navigation }) => {
     refreshAdminNotifications();
   }, [orderId, token, refreshAdminNotifications]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load().catch((e) => Alert.alert('Could not load order', e instanceof Error ? e.message : 'Please try again.'));
+  }, [load]);
 
   const handleStatusChange = async (status: OrderStatus) => {
     if (!token || !order || status === order.status) return;
+    const previous = order;
+    setOrder({ ...order, status }); // instant feedback; rolled back below if the save fails
     setIsSaving(true);
     try {
       const { order: updated } = await updateOrderStatus(order.id, status, token);
       setOrder(updated);
+      refreshAdminNotifications();
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not update status.');
+      setOrder(previous);
+      Alert.alert('Could not update status', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleConfirmPayment = async () => {
-    if (!token || !order) return;
-    setIsSaving(true);
-    try {
-      const { order: updated } = await confirmOrderPayment(order.id, token);
-      setOrder(updated);
-    } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not confirm payment.');
-    } finally {
-      setIsSaving(false);
-    }
+  const handleConfirmPayment = () => {
+    if (!order) return;
+    Alert.alert(
+      'Confirm payment received?',
+      `Only do this once you've actually received ${formatRwf(order.total)} for #${order.orderNumber ?? order.id.slice(0, 8)}.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Confirm',
+          onPress: async () => {
+            if (!token) return;
+            setIsConfirmingPayment(true);
+            try {
+              const { order: updated } = await confirmOrderPayment(order.id, token);
+              setOrder(updated);
+            } catch (e) {
+              Alert.alert('Could not confirm payment', e instanceof Error ? e.message : 'Please try again.');
+            } finally {
+              setIsConfirmingPayment(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleAssignRider = async (riderId: string | null) => {
-    if (!token || !order) return;
+    if (!token || !order || (order.riderId ?? null) === riderId) return;
     setIsSaving(true);
     try {
       const { order: updated } = await assignOrderRider(order.id, riderId, token);
       setOrder(updated);
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not assign rider.');
+      Alert.alert('Could not assign rider', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setIsSaving(false);
     }
@@ -104,7 +127,7 @@ const AdminOrderDetailScreen: React.FC<Props> = ({ route, navigation }) => {
         await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Invoice-${order.orderNumber ?? order.id}` });
       }
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not generate invoice.');
+      Alert.alert('Could not create invoice', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setIsGeneratingInvoice(false);
     }
@@ -118,201 +141,231 @@ const AdminOrderDetailScreen: React.FC<Props> = ({ route, navigation }) => {
       const { base64 } = await Print.printToFileAsync({ html, base64: true });
       if (!base64) throw new Error('Could not generate invoice PDF.');
       await sendInvoice(order.id, base64, token);
-      Alert.alert('Sent', `Invoice emailed to ${order.deliveryAddress.email}.`);
+      Alert.alert('Invoice sent', `Emailed to ${order.deliveryAddress.email}.`);
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Could not send invoice.');
+      Alert.alert('Could not send invoice', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setIsSendingInvoice(false);
     }
   };
 
   const handleDelete = () => {
-    Alert.alert('Delete order', 'This cannot be undone. Delete this order permanently?', [
+    Alert.alert('Delete order?', 'This permanently removes the order and cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete', style: 'destructive', onPress: async () => {
           if (!token || !order) return;
-          await deleteOrder(order.id, token);
-          navigation.goBack();
+          try {
+            await deleteOrder(order.id, token);
+            refreshAdminNotifications();
+            navigation.goBack();
+          } catch (e) {
+            Alert.alert('Could not delete order', e instanceof Error ? e.message : 'Please try again.');
+          }
         },
       },
     ]);
   };
 
-  if (!order) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={colors.emerald800} />
-      </View>
-    );
-  }
+  if (!order) return <LoadingScreen />;
 
+  const addr = order.deliveryAddress;
   const itemsSubtotal = order.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const label = { fontSize: 12, fontWeight: '600' as const, color: s.muted, marginBottom: 8 };
+  const line = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, paddingVertical: 3 };
+  const lineText = { fontSize: 14, color: s.body, flexShrink: 1 };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-      {/* Summary card: everything an admin needs at a glance (order id, when, status, total,
-          payment) without scrolling - mirrors how the website's order modal opens with this same
-          info before the editable sections below it. */}
-      <Card style={styles.summaryCard}>
-        <View style={styles.summaryTop}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.orderNumber} numberOfLines={1}>#{order.orderNumber ?? order.id.slice(0, 8)}</Text>
-            <Text style={styles.orderDate}>{new Date(order.date).toLocaleString()}</Text>
-          </View>
-          <StatusBadge status={order.status} />
+    <ScrollView style={{ flex: 1, backgroundColor: s.canvas }} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 14 }}>
+      {/* Summary */}
+      <Card>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <Text style={{ fontSize: 19, fontWeight: '700', color: s.title }}>Order #{order.orderNumber ?? order.id.slice(0, 8)}</Text>
         </View>
-        <View style={styles.summaryDivider} />
-        <View style={styles.summaryStatsRow}>
-          <View style={styles.summaryStat}>
-            <Text style={styles.summaryStatLabel}>Total</Text>
-            <Text style={styles.summaryStatValue}>{formatPrice(order.total)}</Text>
-          </View>
-          <View style={styles.summaryStat}>
-            <Text style={styles.summaryStatLabel}>Payment</Text>
-            <StatusBadge status={order.paymentStatus ?? 'unpaid'} />
-          </View>
-          <View style={[styles.summaryStat, { alignItems: 'flex-end' }]}>
-            <Text style={styles.summaryStatLabel}>Items</Text>
-            <Text style={styles.summaryStatValue}>{order.items.length}</Text>
-          </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+          <OrderStatusBadge status={order.status} />
+          <PaymentStatusBadge status={order.paymentStatus} />
         </View>
-        {order.paymentStatus !== 'paid' && (
-          <Button label="Confirm Payment Received" variant="secondary" onPress={handleConfirmPayment} loading={isSaving} style={{ marginTop: 14 }} />
-        )}
+        <Text style={{ marginTop: 8, fontSize: 13, color: s.muted }}>Placed {fullDate(order.date)}</Text>
+        <View style={{ height: 1, backgroundColor: s.divider, marginVertical: 14 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+          <View>
+            <Text style={{ fontSize: 12, color: s.muted }}>Total</Text>
+            <Text style={{ fontSize: 22, fontWeight: '700', color: s.title, fontVariant: ['tabular-nums'] }}>{formatRwf(order.total)}</Text>
+          </View>
+          <Text style={{ fontSize: 13, color: s.muted }}>
+            {order.items.reduce((n, i) => n + i.quantity, 0)} item{order.items.reduce((n, i) => n + i.quantity, 0) === 1 ? '' : 's'}
+          </Text>
+        </View>
+        {order.paymentStatus !== 'paid' ? (
+          <Button label="Confirm payment received" icon={CheckCircle2} variant="secondary" onPress={handleConfirmPayment} loading={isConfirmingPayment} style={{ marginTop: 14 }} />
+        ) : null}
       </Card>
 
-      <SectionTitle icon={ClipboardList} style={{ marginTop: 20 }}>Order Status</SectionTitle>
+      {/* Status */}
       <Card>
-        <FieldLabel>Current status</FieldLabel>
-        <View style={styles.pickerWrap}>
-          <Picker selectedValue={order.status} onValueChange={handleStatusChange} enabled={!isSaving} mode="dropdown">
-            {statuses.map((s) => <Picker.Item key={s} label={s} value={s} />)}
-          </Picker>
+        <CardHeader title="Status" description={isSaving ? 'Saving…' : 'Tap to move this order along. The customer is notified.'} />
+        <Tabs
+          value={order.status}
+          onChange={handleStatusChange}
+          items={STATUSES.map((st) => ({ value: st, label: st, dot: ORDER_STATUS_HEX[st] }))}
+        />
+      </Card>
+
+      {/* Rider */}
+      <Card>
+        <CardHeader
+          title="Delivery rider"
+          description={riders.length === 0 ? 'No rider accounts yet. Create one under Users with the Rider role.' : 'Assigned riders see this order in their app.'}
+          actions={order.riderId ? <Badge tone="green" dot>Assigned</Badge> : <Badge>Not assigned</Badge>}
+        />
+        {riders.length > 0 ? (
+          <View style={{ borderWidth: 1, borderColor: s.inputBorder, borderRadius: 10, overflow: 'hidden', backgroundColor: s.card }}>
+            <Picker
+              selectedValue={order.riderId ?? ''}
+              onValueChange={(v) => handleAssignRider(v ? String(v) : null)}
+              enabled={!isSaving}
+              mode="dropdown"
+              dropdownIconColor={s.muted}
+              style={{ color: s.title }}
+              itemStyle={{ color: s.title, fontSize: 16 }}
+            >
+              <Picker.Item label="Not assigned" value="" />
+              {riders.map((r) => <Picker.Item key={r.id} label={r.name} value={r.id} />)}
+            </Picker>
+          </View>
+        ) : null}
+      </Card>
+
+      {/* Customer & delivery */}
+      <Card>
+        <Text style={label}>Customer</Text>
+        <View style={line}>
+          <UserIcon size={15} color={s.faint} />
+          <Text style={[lineText, { fontWeight: '600', color: s.title }]}>{order.customerName || addr?.fullName}</Text>
         </View>
-      </Card>
+        {addr?.phoneNumber ? (
+          <Pressable style={line} onPress={() => Linking.openURL(`tel:${addr.phoneNumber}`)} accessibilityRole="link">
+            <Phone size={15} color={s.faint} />
+            <Text style={[lineText, { color: s.accent }]}>{addr.phoneNumber}</Text>
+          </Pressable>
+        ) : null}
+        {addr?.email ? (
+          <Pressable style={line} onPress={() => Linking.openURL(`mailto:${addr.email}`)} accessibilityRole="link">
+            <Mail size={15} color={s.faint} />
+            <Text style={[lineText, { color: s.accent }]} numberOfLines={1}>{addr.email}</Text>
+          </Pressable>
+        ) : null}
 
-      <SectionTitle icon={Truck} style={{ marginTop: 20 }}>Assign Rider</SectionTitle>
-      <Card>
-        <FieldLabel>Delivery rider</FieldLabel>
-        <View style={styles.pickerWrap}>
-          <Picker selectedValue={order.riderId ?? ''} onValueChange={(v) => handleAssignRider(v || null)} enabled={!isSaving} mode="dropdown">
-            <Picker.Item label="Unassigned" value="" />
-            {riders.map((r) => <Picker.Item key={r.id} label={r.name} value={r.id} />)}
-          </Picker>
-        </View>
-      </Card>
-
-      <SectionTitle icon={MapPin} style={{ marginTop: 20 }}>Customer & Delivery</SectionTitle>
-      <Card>
-        <Text style={styles.fieldValue}>{order.deliveryAddress.fullName}</Text>
-        <Text style={styles.fieldSub}>{order.deliveryAddress.phoneNumber}</Text>
-        <Text style={styles.fieldSub}>{order.deliveryAddress.email}</Text>
-        <View style={styles.addressDivider} />
-        <Text style={styles.fieldSub}>
-          {[order.deliveryAddress.streetAddress, order.deliveryAddress.cityTown, order.deliveryAddress.district].filter(Boolean).join(', ')}
-        </Text>
-      </Card>
-
-      <SectionTitle icon={Package} style={{ marginTop: 20 }}>Order Items ({order.items.length})</SectionTitle>
-      <Card>
-        {order.items.map((item, i) => (
-          <View key={item.id} style={[styles.itemRow, i === order.items.length - 1 && { borderBottomWidth: 0 }]}>
-            <Image source={{ uri: item.images[0] }} style={styles.itemImage} resizeMode="contain" />
+        <View style={{ height: 1, backgroundColor: s.divider, marginVertical: 12 }} />
+        <Text style={label}>Delivery address</Text>
+        {addr ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <MapPin size={15} color={s.faint} style={{ marginTop: 2 }} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.itemName} numberOfLines={2}>{item.name}</Text>
-              {(item.selectedColor || item.selectedSize) && (
-                <Text style={styles.fieldSub}>{[item.selectedColor, item.selectedSize].filter(Boolean).join(' / ')}</Text>
-              )}
-              <Text style={styles.fieldSub}>Qty {item.quantity} × {formatPrice(item.price)}</Text>
+              <Text style={lineText}>{addr.streetAddress}{addr.houseBuildingNumber ? `, ${addr.houseBuildingNumber}` : ''}</Text>
+              <Text style={lineText}>{[addr.cityTown, addr.district].filter(Boolean).join(', ')}</Text>
+              {addr.country ? <Text style={lineText}>{addr.country}</Text> : null}
+              {addr.additionalInfo ? <Text style={{ marginTop: 6, fontSize: 13, color: s.muted, fontStyle: 'italic' }}>“{addr.additionalInfo}”</Text> : null}
             </View>
-            <Text style={styles.itemLineTotal}>{formatPrice(item.price * item.quantity)}</Text>
           </View>
-        ))}
-        <View style={styles.breakdown}>
-          <View style={styles.breakdownRow}>
-            <Text style={styles.breakdownLabel}>Subtotal</Text>
-            <Text style={styles.breakdownValue}>{formatPrice(order.subtotal ?? itemsSubtotal)}</Text>
-          </View>
-          {!!order.discountAmount && (
-            <View style={styles.breakdownRow}>
-              <Text style={styles.breakdownLabel}>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</Text>
-              <Text style={[styles.breakdownValue, { color: colors.rose600 }]}>-{formatPrice(order.discountAmount)}</Text>
+        ) : (
+          <Text style={{ fontSize: 14, color: s.muted }}>Not provided</Text>
+        )}
+
+        <View style={{ height: 1, backgroundColor: s.divider, marginVertical: 12 }} />
+        <Text style={label}>Payment</Text>
+        <View style={line}>
+          <CreditCard size={15} color={s.faint} />
+          <Text style={lineText}>{order.paymentMethod || 'Not specified'}</Text>
+        </View>
+        {order.riderId ? (
+          <>
+            <View style={{ height: 1, backgroundColor: s.divider, marginVertical: 12 }} />
+            <Text style={label}>Rider</Text>
+            <View style={line}>
+              <Truck size={15} color={s.faint} />
+              <Text style={[lineText, { fontWeight: '600', color: s.title }]}>{order.riderName || 'Assigned'}</Text>
             </View>
-          )}
-          {order.shippingFee != null && (
-            <View style={styles.breakdownRow}>
-              <Text style={styles.breakdownLabel}>Shipping</Text>
-              <Text style={styles.breakdownValue}>{formatPrice(order.shippingFee)}</Text>
+          </>
+        ) : null}
+      </Card>
+
+      {/* Items */}
+      <Card>
+        <CardHeader title={`Items (${order.items.length})`} />
+        {order.items.map((item, i) => {
+          const img = (item as any).selectedImage || item.images?.[0];
+          return (
+            <View
+              key={`${item.id}-${i}`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: s.divider }}
+            >
+              <View style={{ width: 48, height: 48, borderRadius: 10, backgroundColor: s.subtle, borderWidth: 1, borderColor: s.divider, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+                {img ? <Image source={{ uri: img }} style={{ width: 44, height: 44 }} resizeMode="contain" /> : <Package size={18} color={s.faint} />}
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: s.title }} numberOfLines={2}>{item.name}</Text>
+                <Text style={{ fontSize: 12.5, color: s.muted, marginTop: 2 }}>
+                  {[item.selectedSize && `Size ${item.selectedSize}`, item.selectedColor, `Qty ${item.quantity}`, `${formatRwf(item.price)} each`].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: s.title, fontVariant: ['tabular-nums'] }}>{formatRwf(item.price * item.quantity)}</Text>
             </View>
-          )}
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Grand Total</Text>
-            <Text style={styles.totalValue}>{formatPrice(order.total)}</Text>
-          </View>
+          );
+        })}
+        <View style={{ marginTop: 10, borderRadius: 12, backgroundColor: s.canvas, paddingHorizontal: 12, paddingVertical: 4 }}>
+          <InfoRow label="Subtotal" value={formatRwf(order.subtotal ?? itemsSubtotal)} />
+          <InfoRow label={`Delivery${order.shippingZone ? ` · ${order.shippingZone}` : ''}`} value={formatRwf(order.shippingFee ?? 0)} />
+          {order.discountAmount ? (
+            <InfoRow
+              label={`Discount${order.couponCode ? ` · ${order.couponCode}` : ''}`}
+              value={<Text style={{ fontSize: 13.5, fontWeight: '600', color: s.accent }}>−{formatRwf(order.discountAmount)}</Text>}
+            />
+          ) : null}
+          <InfoRow label="Total" value={formatRwf(order.total)} strong last />
         </View>
       </Card>
 
-      {order.trackingHistory && order.trackingHistory.length > 0 && (
-        <>
-          <SectionTitle icon={Truck} style={{ marginTop: 20 }}>Tracking History</SectionTitle>
-          <Card>
-            {order.trackingHistory.map((t, i) => (
-              <View key={t.id ?? i} style={[styles.itemRow, i === order.trackingHistory!.length - 1 && { borderBottomWidth: 0 }]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.itemName}>{t.status}</Text>
-                  <Text style={styles.fieldSub}>{t.description}</Text>
-                  <Text style={styles.fieldSub}>{new Date(t.date).toLocaleString()}</Text>
+      {/* Tracking */}
+      {order.trackingHistory && order.trackingHistory.length > 0 ? (
+        <Card>
+          <CardHeader title="Tracking history" />
+          {[...order.trackingHistory]
+            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+            .map((t, i, arr) => (
+              <View key={t.id ?? i} style={{ flexDirection: 'row', gap: 12 }}>
+                <View style={{ alignItems: 'center', width: 12 }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, marginTop: 4, backgroundColor: ORDER_STATUS_HEX[t.status] ?? (i === 0 ? '#10b981' : s.faint) }} />
+                  {i < arr.length - 1 ? <View style={{ flex: 1, width: 2, backgroundColor: s.divider, marginVertical: 2 }} /> : null}
+                </View>
+                <View style={{ flex: 1, paddingBottom: i < arr.length - 1 ? 14 : 0 }}>
+                  <Text style={{ fontSize: 14, fontWeight: '600', color: s.title }}>{t.status}</Text>
+                  {t.description ? <Text style={{ fontSize: 13, color: s.body, marginTop: 1 }}>{t.description}</Text> : null}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 }}>
+                    <Clock size={11} color={s.faint} />
+                    <Text style={{ fontSize: 12, color: s.muted }}>{fullDate(t.date)}</Text>
+                  </View>
                 </View>
               </View>
             ))}
-          </Card>
-        </>
-      )}
+        </Card>
+      ) : null}
 
-      <SectionTitle icon={FileText} style={{ marginTop: 20 }}>Invoice</SectionTitle>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button label="Download" variant="secondary" onPress={handleDownloadInvoice} loading={isGeneratingInvoice} style={{ flex: 1 }} />
-        <Button label="Send to Customer" onPress={handleSendInvoice} loading={isSendingInvoice} style={{ flex: 1 }} />
+      {/* Invoice */}
+      <Card>
+        <CardHeader title="Invoice" description={addr?.email ? `Send a PDF invoice to ${addr.email}, or save it to your phone.` : 'Save a PDF invoice to your phone.'} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button label="Download" icon={Download} variant="secondary" onPress={handleDownloadInvoice} loading={isGeneratingInvoice} style={{ flex: 1 }} />
+          <Button label="Email it" icon={Send} onPress={handleSendInvoice} loading={isSendingInvoice} disabled={!addr?.email} style={{ flex: 1 }} />
+        </View>
+      </Card>
+
+      <View style={{ alignItems: 'center', marginTop: 4 }}>
+        <LinkButton label="Delete this order" icon={Trash2} tone="danger" onPress={handleDelete} />
       </View>
-
-      <TouchableOpacity style={styles.deleteRow} onPress={handleDelete} activeOpacity={0.7}>
-        <Trash2 size={15} color={colors.rose600} />
-        <Text style={styles.deleteText}>Delete Order</Text>
-      </TouchableOpacity>
     </ScrollView>
   );
 };
-
-const createStyles = (colors: AppColors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.slate50 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
-  summaryCard: { backgroundColor: colors.white },
-  summaryTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
-  orderNumber: { fontSize: 19, fontWeight: '900', color: colors.slate900 },
-  orderDate: { fontSize: 12, color: colors.slate600, marginTop: 3, fontWeight: '600' },
-  summaryDivider: { height: 1, backgroundColor: colors.slate100, marginVertical: 14 },
-  summaryStatsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  summaryStat: { flex: 1, gap: 6 },
-  summaryStatLabel: { fontSize: 10.5, fontWeight: '800', color: colors.slate400, textTransform: 'uppercase', letterSpacing: 0.4 },
-  summaryStatValue: { fontSize: 17, fontWeight: '900', color: colors.accentText },
-  pickerWrap: { marginHorizontal: -8, marginBottom: -8 },
-  fieldValue: { fontSize: 14, fontWeight: '800', color: colors.slate900 },
-  fieldSub: { fontSize: 12.5, color: colors.slate600, marginTop: 2 },
-  addressDivider: { height: 1, backgroundColor: colors.slate100, marginVertical: 10 },
-  itemRow: { flexDirection: 'row', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.slate100, alignItems: 'center' },
-  itemImage: { width: 48, height: 48, borderRadius: 10, backgroundColor: colors.slate50 },
-  itemName: { fontSize: 13, fontWeight: '700', color: colors.slate900 },
-  itemLineTotal: { fontSize: 13, fontWeight: '800', color: colors.slate900 },
-  breakdown: { paddingTop: 4 },
-  breakdownRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 10 },
-  breakdownLabel: { fontSize: 12.5, color: colors.slate600, fontWeight: '600' },
-  breakdownValue: { fontSize: 12.5, color: colors.slate700, fontWeight: '700' },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 14, marginTop: 10, borderTopWidth: 1, borderTopColor: colors.slate100 },
-  totalLabel: { fontSize: 14, fontWeight: '800', color: colors.slate900 },
-  totalValue: { fontSize: 16, fontWeight: '900', color: colors.accentText },
-  deleteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 24, paddingVertical: 14, borderRadius: 14, backgroundColor: colors.rose50 },
-  deleteText: { color: colors.rose600, fontSize: 14, fontWeight: '800' },
-});
 
 export default AdminOrderDetailScreen;
