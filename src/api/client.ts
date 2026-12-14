@@ -37,6 +37,18 @@ export async function createUploadFormData(fieldName: string, fileUri: string, f
   return formData;
 }
 
+// Called when a signed-in request comes back 401: the server has ended that session (password
+// changed on another device, account deactivated, or token expired). AuthContext subscribes and
+// signs the app out, so it doesn't sit in a "logged in" state where every request fails.
+type SessionExpiredListener = (rejectedToken: string) => void;
+const sessionExpiredListeners = new Set<SessionExpiredListener>();
+export function onSessionExpired(listener: SessionExpiredListener): () => void {
+  sessionExpiredListeners.add(listener);
+  return () => {
+    sessionExpiredListeners.delete(listener);
+  };
+}
+
 export async function apiFetch<T>(path: string, options: RequestInit = {}, token?: string | null): Promise<T> {
   const headers: Record<string, string> = {
     ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
@@ -51,6 +63,9 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, token
   if (!response.ok) {
     const retryAfterHeader = response.headers.get('Retry-After');
     const retryAfterSeconds = retryAfterHeader ? Number(retryAfterHeader) : undefined;
+    if (response.status === 401 && token) {
+      sessionExpiredListeners.forEach((listener) => listener(token));
+    }
     throw new ApiError(response.status, data?.error ?? 'Something went wrong.', data, retryAfterSeconds);
   }
   return data as T;

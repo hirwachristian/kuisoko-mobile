@@ -180,7 +180,7 @@ export interface UpdateMeInput {
   profileImage?: string | null; password?: string; currentPassword?: string;
 }
 export const updateMe = (data: UpdateMeInput, token: string) =>
-  apiFetch<{ user: User }>('/users/me', { method: 'PATCH', body: JSON.stringify(data) }, token);
+  apiFetch<{ user: User; token?: string }>('/users/me', { method: 'PATCH', body: JSON.stringify(data) }, token);
 export const start2FAEnable = (token: string) =>
   apiFetch<{ message: string }>('/auth/2fa/enable/start', { method: 'POST' }, token);
 export const confirm2FAEnable = (code: string, token: string) =>

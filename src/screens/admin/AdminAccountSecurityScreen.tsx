@@ -10,7 +10,7 @@ import {
 } from '../../components/admin/ui';
 
 const AdminAccountSecurityScreen: React.FC = () => {
-  const { user, token, updateLocalUser } = useAuth();
+  const { user, token, updateLocalUser, adoptToken } = useAuth();
   const s = useAdminSurface();
   const [name, setName] = useState(user?.name ?? '');
   const [username, setUsername] = useState(user?.username ?? '');
@@ -82,7 +82,9 @@ const AdminAccountSecurityScreen: React.FC = () => {
     if (!token || !currentPassword || !newPassword) return;
     setIsSavingPassword(true);
     try {
-      await updateMe({ currentPassword, password: newPassword }, token);
+      const result = await updateMe({ currentPassword, password: newPassword }, token);
+      // The new password ends every earlier session; stay signed in here with the fresh token.
+      if (result.token) await adoptToken(result.token);
       setCurrentPassword('');
       setNewPassword('');
       Alert.alert('Password changed', 'Use your new password next time you sign in.');

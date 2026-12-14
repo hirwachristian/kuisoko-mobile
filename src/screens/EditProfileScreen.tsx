@@ -31,7 +31,7 @@ const formatDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, 
 // mirrors that same screen's enable flow, plus a working disable action it never wired up.
 const EditProfileScreen: React.FC = () => {
   const { colors } = useAppTheme();
-  const { user, token, updateLocalUser } = useAuth();
+  const { user, token, updateLocalUser, adoptToken } = useAuth();
   const styles = createStyles(colors);
   const [name, setName] = useState(user?.name ?? '');
   const [username, setUsername] = useState(user?.username ?? '');
@@ -167,7 +167,9 @@ const EditProfileScreen: React.FC = () => {
     }
     setIsSavingPassword(true);
     try {
-      await updateProfile({ currentPassword, password: newPassword }, token);
+      const result = await updateProfile({ currentPassword, password: newPassword }, token);
+      // The new password ends every earlier session; stay signed in here with the fresh token.
+      if (result.token) await adoptToken(result.token);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmNewPassword('');
