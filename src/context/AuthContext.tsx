@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { Alert } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { apiFetch, ApiError } from '../api/client';
+import { apiFetch, ApiError, onSessionExpired } from '../api/client';
 import { User } from '../types';
 import { registerForPushNotifications, unregisterPushNotifications } from '../lib/pushNotifications';
 import { setUserContext } from '../lib/errorReporting';
@@ -28,6 +29,9 @@ interface AuthContextValue {
    * duplicating it, and lets a fresh signup land the user straight in instead of re-prompting
    * them to sign in with the password they just typed. */
   completeAuth: (user: User, token: string) => Promise<void>;
+  /** Swaps in a fresh session token, e.g. the one PATCH /users/me returns after a password
+   * change (changing the password ends every earlier session, this one included). */
+  adoptToken: (token: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -104,6 +108,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setPendingToken(null);
   };
 
+  const adoptToken = async (newToken: string) => {
+    await SecureStore.setItemAsync(TOKEN_KEY, newToken);
+    setToken(newToken);
+  };
+
+  // The server rejected the stored session (see onSessionExpired in api/client.ts). Only acts when
+  // the rejected token is still the current one, so a late reply to a request made with an older
+  // token (e.g. just before a password change swapped it) can't sign the person out.
+  useEffect(() => {
+    if (!token) return;
+    return onSessionExpired((rejectedToken) => {
+      if (rejectedToken !== token) return;
+      SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
+      setToken(null);
+      setUser(null);
+      setPendingToken(null);
+      Alert.alert('Signed out', 'Your session has ended. Please sign in again.');
+    });
+  }, [token]);
+
   const logout = async () => {
     if (token) unregisterPushNotifications(token).catch(() => {});
     await SecureStore.deleteItemAsync(TOKEN_KEY);
@@ -130,7 +154,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user]);
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, pendingToken, login, verifyTwoFactorCode, logout, updateLocalUser, completeAuth }}>
+    <AuthContext.Provider value={{ user, token, isLoading, pendingToken, login, verifyTwoFactorCode, logout, updateLocalUser, completeAuth, adoptToken }}>
       {children}
     </AuthContext.Provider>
   );

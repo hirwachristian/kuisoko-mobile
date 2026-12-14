@@ -241,7 +241,8 @@ export interface UpdateProfileInput {
   profileImage?: string | null;
 }
 export const updateProfile = (data: UpdateProfileInput, token: string) =>
-  apiFetch<{ user: User }>('/users/me', { method: 'PATCH', body: JSON.stringify(data) }, token);
+  // `token` comes back only when the password was changed - see adoptToken in AuthContext.
+  apiFetch<{ user: User; token?: string }>('/users/me', { method: 'PATCH', body: JSON.stringify(data) }, token);
 
 // Same generic "upload any file, get a URL" helper as uploadReviewImage below - a named alias so
 // the profile-photo call site reads clearly rather than looking like it's (mis-)reusing a
