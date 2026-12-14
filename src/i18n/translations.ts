@@ -1,12 +1,4 @@
-// Ports the subset of frontend/translations.ts actually used by the mobile app's current
-// customer-facing screens (Home, Product Detail, Sign In, Account) - real, already-vetted
-// copy for both languages, not machine-translated here. Admin screens are deliberately left
-// untranslated, matching the website's own stated policy ("Admin pages are intentionally left
-// untranslated - internal back-office tool, not customer-facing").
-//
-// A handful of `mobile_`-prefixed keys below don't exist on the website (e.g. network-error
-// copy, a couple of screens/strings introduced only in the app) - those are original to this
-// file rather than ported, and are called out inline.
+// Ports the subset of frontend/translations.ts actually used by the mobile app's current customer-facing screens
 
 export type Language = 'en' | 'kin';
 
@@ -60,8 +52,7 @@ export const translations: Record<Language, Record<string, string>> = {
     home_explore_more: 'Explore more',
     home_my_deals: 'My Deals',
 
-    // mobile_ = original to the app, not present on the website (2FA-at-login is mandatory-admin
-    // only there and its screen isn't run through the translation system yet).
+    // mobile_ = original to the app, not present on the website
     mobile_enter_verification_code: 'Enter your verification code',
     mobile_verification_code_sent: 'We sent a 6-digit code to your email.',
     mobile_verify_and_sign_in: 'Verify & Sign In',
@@ -84,8 +75,7 @@ export const translations: Record<Language, Record<string, string>> = {
     mobile_sign_in_prompt_title: 'Sign in to your account',
     mobile_sign_in_prompt_subtitle: 'Sign in to view your profile, order history, and account details.',
 
-    // mobile_ = original to the app: the Cart/Checkout/Wishlist/Order flows below don't exist as
-    // standalone translated screens on the website (they're part of a single-page checkout there).
+    // mobile_ = original to the app: the Cart/Checkout/Wishlist/Order flows below don't exist as standalone translated screens on the website
     mobile_cart_title: 'My Cart',
     mobile_cart_empty: 'Your cart is empty',
     mobile_cart_empty_hint: 'Browse products and add something you like.',
@@ -210,9 +200,7 @@ export const translations: Record<Language, Record<string, string>> = {
     mobile_reset_password_sent: "If that username exists, we've sent a reset link to its email.",
     mobile_select_color_size: 'Please select a color and size before continuing.',
 
-    // Verbatim from the website's frontend/translations.ts (FAQModal/ShippingPolicyModal/
-    // TermsOfServiceModal/PrivacyPolicyModal) - ported, not rewritten, so the legal/support copy
-    // stays identical between web and mobile.
+    // Verbatim from the website's frontend/translations.ts
     faq_title: 'Frequently Asked Questions',
     faq_q1: 'What is Kuisoko?',
     faq_a1: 'Kuisoko is a premier online shopping platform dedicated to providing high-quality products with fast, reliable delivery across Rwanda.',

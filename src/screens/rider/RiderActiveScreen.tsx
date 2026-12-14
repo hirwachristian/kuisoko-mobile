@@ -15,9 +15,7 @@ import { AppColors } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import { EmptyState } from '../../components/admin/ui';
 
-// Ports frontend/pages/RiderDashboard.tsx's active-deliveries tab. The website drives location
-// sharing off the browser tab being open/visible; here it's the app being foregrounded (see the
-// AppState listener below) - same "only while actually watching this screen" intent.
+// Ports frontend/pages/RiderDashboard.tsx's active-deliveries tab
 const LOCATION_POST_THROTTLE_MS = 5000;
 
 const RiderActiveScreen: React.FC = () => {
@@ -55,8 +53,7 @@ const RiderActiveScreen: React.FC = () => {
     }, [load])
   );
 
-  // Keeps the assigned-deliveries list fresh on its own, so an order the admin reassigns away
-  // from this rider disappears (and the notice below fires) without a manual pull-to-refresh.
+  // Keeps the assigned-deliveries list fresh on its own
   usePolling(load, 15000);
 
   usePolling(useCallback(async () => {
@@ -66,9 +63,7 @@ const RiderActiveScreen: React.FC = () => {
       for (const notice of notices) {
         if (shownReassignmentIdsRef.current.has(notice.id)) continue;
         shownReassignmentIdsRef.current.add(notice.id);
-        // A real toast component doesn't exist on this screen's stack; a transient message
-        // stitched into the load error slot would be misleading, so this uses the platform's
-        // own alert - infrequent enough (only on an actual reassignment) not to feel heavy-handed.
+        // A real toast component doesn't exist on this screen's stack
         Alert.alert(t('mobile_rider_reassigned_title'), t('mobile_rider_reassigned_body', {
           orderNumber: notice.orderNumber,
           name: notice.newRiderName || t('mobile_rider_another_rider'),
@@ -117,9 +112,7 @@ const RiderActiveScreen: React.FC = () => {
 
   const toggleSharing = () => (isSharing ? stopSharing() : startSharing());
 
-  // Foreground-only tracking (no background location permission requested) - pausing when the
-  // app leaves the foreground mirrors the website pausing when its tab loses visibility, and
-  // avoids ever running location collection the rider can't see is happening.
+  // Foreground-only tracking
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active' && watchRef.current) stopSharing();

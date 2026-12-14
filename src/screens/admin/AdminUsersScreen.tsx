@@ -33,7 +33,7 @@ const ROLE_META: Record<User['role'], { label: string; tone: Tone }> = {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** "12 Mar 2026", or "Today" / "Yesterday" / "3 days ago" for recent sign-ups. */
+/** "12 Mar 2026", or "Today" / "Yesterday" / "3 days ago" for recent sign-ups */
 const joinedLabel = (iso?: string) => {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -58,7 +58,7 @@ const AdminUsersScreen: React.FC<Props> = ({ navigation }) => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
-  // Same as the website: landing on this list clears every unread sign-up's badge.
+  // Same as the website: landing on this list clears every unread sign-up's badge
   const load = useCallback(async () => {
     if (!token) return;
     const { users: fetched } = await fetchUsers(token);

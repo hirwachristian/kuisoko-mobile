@@ -6,26 +6,11 @@ import { fetchAnnouncementBanners } from '../../api/customer';
 import { AnnouncementBanner as Banner } from '../../types';
 
 const ROTATE_MS = 5000;
-// Fixed brand color, not sourced from the theme - this bar is its own solid orange surface in
-// both light and dark mode (matching the website's, which never re-skins for dark mode either),
-// so its icon/text must stay a literal white rather than `colors.white`. That theme token is
-// audited to flip to dark navy in dark mode specifically because every other use of it is a
-// background/surface color, not foreground text on a colored bar like this one - reusing it here
-// silently turned the icon/text dark-on-dark-orange in dark mode, on top of the actual root cause
-// below.
+// Fixed brand color, not sourced from the theme
 const BAR_BG = '#f97316'; // orange-500
 const FOREGROUND = '#ffffff';
 
-// Ports frontend/components/Banner.tsx: a live site-wide announcement strip. The website scrolls a
-// marquee of every active banner side-by-side; here they rotate one at a time on a timer instead,
-// which reads better on a narrow phone screen while still surfacing every active announcement.
-//
-// Root cause of it never actually being visible: this sits above CustomerNavigator's Tab.Navigator
-// (whose "Tabs" stack screen has headerShown:false, so there's no header providing top padding)
-// as a plain View with no safe-area awareness - on any phone with a notch/dynamic island/status
-// bar, it rendered starting at y=0, i.e. behind the status bar, not below it. Wrapping in
-// SafeAreaView (top edge only - the bottom tab bar already handles its own bottom inset) fixes
-// that; everything else here is the "professional and clear" redesign on top of that fix.
+// Ports frontend/components/Banner.tsx: a live site-wide announcement strip
 const AnnouncementBanner: React.FC = () => {
   const [banners, setBanners] = useState<Banner[]>([]);
   const [index, setIndex] = useState(0);

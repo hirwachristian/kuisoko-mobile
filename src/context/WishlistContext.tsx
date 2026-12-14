@@ -15,9 +15,7 @@ interface WishlistContextValue {
 
 const WishlistContext = createContext<WishlistContextValue | undefined>(undefined);
 
-// Same server-persisted-with-guest-merge pattern as CartContext (see there for the full rationale) -
-// GET/POST/DELETE /api/wishlist for signed-in accounts, an AsyncStorage id list for guests, merged
-// into the server list the moment they sign in.
+// Same server-persisted-with-guest-merge pattern as CartContext
 export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { token, user } = useAuth();
   const { t } = useLanguage();
@@ -61,9 +59,9 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     })();
   }, [token]);
 
-  // Optimistic toggle with rollback on failure, matching the website's toggleWishlist.
+  // Optimistic toggle with rollback on failure, matching the website's toggleWishlist
   const toggleWishlist = async (productId: string) => {
-    // Rider/admin accounts aren't customers - same reasoning as the guard in CartContext.
+    // Rider/admin accounts aren't customers
     if (user && user.role !== 'user') {
       Alert.alert(t('mobile_customer_only_action'));
       return;

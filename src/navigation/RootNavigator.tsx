@@ -14,9 +14,7 @@ import CustomerNavigator from './CustomerNavigator';
 import RiderNavigator from './RiderNavigator';
 import { navigationRef } from './navigationRef';
 
-// Matches the website's fixed white/95-blur header + emerald active-state accents (Navbar.tsx)
-// rather than React Navigation's stock blue defaults. Built per-render from the live theme so it
-// flips with dark mode instead of being frozen at import time.
+// Matches the website's fixed white/95-blur header + emerald active-state accents
 const buildNavigationTheme = (colors: AppColors) => ({
   ...DefaultTheme,
   colors: {
@@ -38,10 +36,7 @@ const LoadingScreen: React.FC = () => {
   );
 };
 
-// Decides what to render for a signed-out visitor: the Welcome screen first, then Sign In/Sign
-// Up/Forgot Password, or - matching the website's guest-accessible storefront - straight into
-// the full customer shopping UI (Home/Shop/Cart/Wishlist/Account) without an account. Split out
-// so it can read GuestModeContext, which GuestModeProvider (below) supplies.
+// Decides what to render for a signed-out visitor: the Welcome screen first, then Sign In/Sign Up/Forgot Password
 const SignedOutFlow: React.FC = () => {
   const { mode } = useGuestMode();
   if (mode === 'guest') return <CustomerNavigator />;
@@ -57,10 +52,7 @@ const RootNavigator: React.FC = () => {
 
   if (isLoading) return <LoadingScreen />;
 
-  // Admins get the dedicated admin panel (Dashboard/Orders/Products/Users/More), riders get their
-  // own delivery-focused UI (RiderNavigator) - neither should ever land in the customer shopping
-  // UI. Matches the website, where an admin/rider login redirects to /admin or /rider rather than
-  // the storefront homepage.
+  // Admins get the dedicated admin panel, riders get their own delivery-focused UI
   const navigatorForUser = () => {
     if (user!.role === 'admin') return <AdminNavigator />;
     if (user!.role === 'rider') return <RiderNavigator />;

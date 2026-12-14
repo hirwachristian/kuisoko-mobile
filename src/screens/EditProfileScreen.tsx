@@ -17,18 +17,7 @@ type TwoFAStep = 'idle' | 'awaiting-code' | 'awaiting-disable-password';
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
-// Ports frontend/pages/UserDashboard.tsx's profile tab: edit name/phone/address directly (PATCH
-// /users/me), and request an email change separately (it needs a confirmation link, so it can't
-// just PATCH straight through) - matches the website exactly. Change Password has no working
-// customer-facing UI on the website (the admin account screen's own version is wired up, but the
-// website's customer dashboard only ever declared dead state for it, never rendered) - the backend
-// route (PATCH /users/me with {currentPassword, password}) is generic across every role though, so
-// this ports the mobile ADMIN screen's already-working handleChangePassword pattern here instead.
-//
-// Avatar upload/remove and the 2FA enable/disable toggle port the website's later profile-settings
-// redesign - the upload flow mirrors AdminAccountSecurityScreen.handleChangePhoto exactly (same
-// ImagePicker -> uploadProfilePhoto -> PATCH /users/me -> updateLocalUser chain); the 2FA modal
-// mirrors that same screen's enable flow, plus a working disable action it never wired up.
+// Ports frontend/pages/UserDashboard.tsx's profile tab
 const EditProfileScreen: React.FC = () => {
   const { colors } = useAppTheme();
   const { user, token, updateLocalUser, adoptToken } = useAuth();
@@ -62,10 +51,7 @@ const EditProfileScreen: React.FC = () => {
   const [disablePassword, setDisablePassword] = useState('');
   const [is2FABusy, setIs2FABusy] = useState(false);
 
-  // Ports SignUpScreen.tsx's live debounced availability check, with one addition: re-submitting
-  // the account's own current username unchanged must never be flagged "taken" - GET
-  // /auth/check-username is public/context-free (it has no idea who's asking or what their
-  // current username already is), so that guard has to live here on the client.
+  // Ports SignUpScreen.tsx's live debounced availability check, with one addition
   useEffect(() => {
     if (usernameDebounceRef.current) clearTimeout(usernameDebounceRef.current);
     const trimmed = username.trim().toLowerCase();
@@ -146,9 +132,7 @@ const EditProfileScreen: React.FC = () => {
     }
   };
 
-  // Ports AdminAccountSecurityScreen.tsx's handleChangePassword: PATCH /users/me only checks
-  // currentPassword against the stored hash when a new `password` is present in the body, so this
-  // is the same endpoint as the profile-fields save above, just called with different fields.
+  // Ports AdminAccountSecurityScreen.tsx's handleChangePassword
   const handleChangePassword = async () => {
     if (!token) return;
     setPasswordError('');
@@ -168,7 +152,7 @@ const EditProfileScreen: React.FC = () => {
     setIsSavingPassword(true);
     try {
       const result = await updateProfile({ currentPassword, password: newPassword }, token);
-      // The new password ends every earlier session; stay signed in here with the fresh token.
+      // The new password ends every earlier session; stay signed in here with the fresh token
       if (result.token) await adoptToken(result.token);
       setCurrentPassword('');
       setNewPassword('');

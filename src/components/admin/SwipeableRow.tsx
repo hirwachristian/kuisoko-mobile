@@ -12,17 +12,13 @@ interface SwipeableRowProps {
   children: React.ReactNode;
   onDelete: () => void;
   disabled?: boolean;
-  /** Edge-to-edge list rows: no rounded corners or gap between rows. */
+  /** Edge-to-edge list rows: no rounded corners or gap between rows */
   flush?: boolean;
-  /** Label on the destructive action. */
+  /** Label on the destructive action */
   deleteLabel?: string;
 }
 
-// Swipe-left-to-reveal, matching the common iOS/Android "swipe to delete" gesture: dragging a row
-// left slides its content over, uncovering a Cancel + Delete pair pinned to the right edge instead
-// of deleting immediately - the user explicitly asked for a confirm/cancel step, not an instant
-// delete-on-swipe. Built on PanResponder (no react-native-gesture-handler dependency - this app
-// doesn't have it installed, and one drag gesture doesn't need a whole gesture library).
+// Swipe-left-to-reveal, matching the common iOS/Android "swipe to delete" gesture
 const SwipeableRow: React.FC<SwipeableRowProps> = ({ children, onDelete, disabled, flush, deleteLabel = 'Delete' }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

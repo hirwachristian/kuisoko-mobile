@@ -19,12 +19,7 @@ import type { AdminProductsStackParamList } from '../../navigation/AdminNavigato
 
 type Props = NativeStackScreenProps<AdminProductsStackParamList, 'ProductForm'>;
 
-// A per-image-stock photo's own stock (imageUrl set, no size) is only real, separately-sellable
-// inventory when it has no sizes checked under it - once it does (AdminImageStockManager), that
-// number becomes a cap its sizes' stock can't exceed, not additional stock on top of them. Naively
-// summing every row's stock double-counts a capped photo (once as its own row, again via its
-// sizes), so this counts only the sizes' stock for a photo that has any, and only the photo's own
-// row for one that doesn't - color/size rows (no imageUrl) are unaffected either way.
+// A per-image-stock photo's own stock is only real, separately-sellable inventory when it has no sizes checked under it
 const effectiveVariantStockTotal = (variants: ProductVariant[]): number => {
   const byImage = new Map<string, ProductVariant[]>();
   let total = 0;
@@ -62,12 +57,10 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
   const [stock, setStock] = useState('');
   const [featured, setFeatured] = useState(false);
   const [groupBuyEnabled, setGroupBuyEnabled] = useState(false);
-  // Checked by default: a fresh product's photos are assumed to be angles of one item until real
-  // color/size or per-image-stock variants are set up below.
+  // Checked by default: a fresh product's photos are assumed to be angles of one item
   const [isSingleProduct, setIsSingleProduct] = useState(true);
   const [images, setImages] = useState<string[]>([]);
-  // Subset of `images` chosen as the card/listing thumbnail(s) - independent of variants, so it
-  // works even for a product with no color/size/image-stock variants at all.
+  // Subset of `images` chosen as the card/listing thumbnail
   const [thumbnailImages, setThumbnailImages] = useState<string[]>([]);
   const [videoUrls, setVideoUrls] = useState<string[]>([]);
   const [variants, setVariants] = useState<ProductVariant[]>([]);
@@ -130,13 +123,7 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
     }
   };
 
-  // No explicit requestMediaLibraryPermissionsAsync() gate here on purpose - see
-  // ProductDetailScreen.tsx's handlePickReviewImage for why: on iOS, launchImageLibraryAsync
-  // opens the system PHPicker out-of-process and never needs library-wide access, and
-  // pre-requesting that broader permission ourselves is what was actually failing in Expo Go
-  // (a shared client app can't be granted full photo-library access, so the request silently
-  // died with no Settings toggle to fix it). `allowsMultipleSelection` lets the admin grab a
-  // whole batch of product photos in one trip through the picker instead of one at a time.
+  // No explicit requestMediaLibraryPermissionsAsync gate here on purpose
   const handlePickImagesFromLibrary = async () => {
     let result;
     try {
@@ -149,8 +136,7 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
     await uploadAndAddImages(result.assets);
   };
 
-  // Taking a photo IS a real hardware-access permission (unlike picking from the library), so it
-  // still needs its own explicit request/Settings-fallback pattern.
+  // Taking a photo IS a real hardware-access permission, so it still needs its own explicit request/Settings-fallback pattern
   const handleTakeProductPhoto = async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
@@ -196,8 +182,7 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
     await uploadAndAddVideo(asset.uri, asset.fileName ?? `product-video-${Date.now()}.mp4`, asset.mimeType ?? 'video/mp4');
   };
 
-  // Guards against calling getDocumentAsync a second time while a pick is already in flight - the
-  // native module throws PickingInProgressException if invoked concurrently (see ChatScreen.tsx).
+  // Guards against calling getDocumentAsync a second time while a pick is already in flight
   const isPickingVideoFile = useRef(false);
   const handlePickVideoFile = async () => {
     if (isPickingVideoFile.current) return;
@@ -219,7 +204,7 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
 
   const removeImage = (url: string) => {
     setImages((prev) => prev.filter((i) => i !== url));
-    // An image that's removed can no longer back a color's gallery-jump photo.
+    // An image that's removed can no longer back a color's gallery-jump photo
     setColorImages((prev) => {
       const next = { ...prev };
       for (const color of Object.keys(next)) if (next[color] === url) delete next[color];
@@ -232,15 +217,12 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
     setThumbnailImages((prev) => (prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]));
   };
 
-  // Ports the same taxonomy the customer Shop screen filters against (Category.sections[].items) -
-  // picking a category here narrows the sub-category picker to that category's admin-curated
-  // list instead of leaving it as free text the admin has to remember/retype correctly.
+  // Ports the same taxonomy the customer Shop screen filters against
   const selectedCategoryData = categories.find((c) => c.name === category);
   const subCategoryOptions = selectedCategoryData
     ? [...new Set(selectedCategoryData.sections.flatMap((s) => s.items))]
     : [];
-  // A subCategory typed before this picker existed (or on a category with no sections configured
-  // yet) might not be in that curated list - keep it selectable instead of silently dropping it.
+  // A subCategory typed before this picker existed might not be in that curated list
   const subCategoryChoices = subCategory && !subCategoryOptions.includes(subCategory)
     ? [subCategory, ...subCategoryOptions]
     : subCategoryOptions;
@@ -252,9 +234,7 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
     if (!nextItems.has(subCategory)) setSubCategory('');
   };
 
-  // Ports frontend/pages/AdminManageProducts.tsx's validateAddForm exactly - the backend schema
-  // itself is far more permissive (allows a blank description, zero images, price/discount 0),
-  // so matching just the backend wouldn't actually match the website's real create-flow rules.
+  // Ports frontend/pages/AdminManageProducts.tsx's validateAddForm exactly
   const handleSave = async () => {
     if (!token) return;
     const errors: string[] = [];
@@ -269,7 +249,7 @@ const AdminProductFormScreen: React.FC<Props> = ({ route, navigation }) => {
     if (isNaN(stockNum) || stockNum < 0) errors.push('Valid stock quantity is required.');
     const discountNum = discount.trim() ? parseFloat(discount) : 0;
     if (isNaN(discountNum) || discountNum < 0 || discountNum > 100) errors.push('Discount must be between 0 and 100.');
-    // Variant stock is a breakdown of the product's total stock, so it can't add up to more.
+    // Variant stock is a breakdown of the product's total stock, so it can't add up to more
     const variantStockTotal = effectiveVariantStockTotal(variants);
     if (!isNaN(stockNum) && variantStockTotal > stockNum) {
       errors.push(`Variant stock adds up to ${variantStockTotal}, more than the product's total stock (${stockNum}).`);

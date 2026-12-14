@@ -107,12 +107,10 @@ export const fetchRiderLocation = (orderId: string, token: string) =>
 // a screen that only ever uses these two numbers.
 export const fetchStoreLocation = () =>
   apiFetch<{ storeLat: number | null; storeLng: number | null }>('/settings/footer');
-// Same endpoint, but the admin-configured contact details shown on ContactScreen - kept separate
-// from fetchStoreLocation above since that one's typed to just the two map-marker fields.
+// Same endpoint, but the admin-configured contact details shown on ContactScreen
 export const fetchContactInfo = () =>
   apiFetch<{ emailAddress: string; phoneNumber: string; locationLines: string[] }>('/settings/footer');
-// Admin-managed replacement for the hardcoded hero/about image arrays - the same pool the website's
-// Home.tsx/AboutSection.tsx now read from (backend/src/routes/siteImages.ts), no auth required.
+// Admin-managed replacement for the hardcoded hero/about image arrays
 export const fetchSiteImages = () =>
   apiFetch<{ heroImages: string[]; aboutImages: string[] }>('/site-images/public');
 export const requestReturn = (orderId: string, reason: string, token: string) =>
@@ -178,8 +176,7 @@ export const joinGroupOrder = (code: string, data: JoinGroupOrderInput) =>
 export const submitReview = (productId: string, data: { rating: number; comment?: string; image?: string }, token: string) =>
   apiFetch<{ review: ProductReview }>(`/products/${productId}/reviews`, { method: 'POST', body: JSON.stringify(data) }, token);
 
-// POST /uploads only requires being signed in (any role) - matches frontend/components/ReviewForm.tsx's
-// upload-then-attach-the-url flow, not an admin-only endpoint.
+// POST /uploads only requires being signed in
 export const uploadReviewImage = async (fileUri: string, fileName: string, mimeType: string, token: string) => {
   const formData = await createUploadFormData('file', fileUri, fileName, mimeType);
   return apiFetch<{ url: string }>('/uploads', { method: 'POST', body: formData }, token);
@@ -241,12 +238,10 @@ export interface UpdateProfileInput {
   profileImage?: string | null;
 }
 export const updateProfile = (data: UpdateProfileInput, token: string) =>
-  // `token` comes back only when the password was changed - see adoptToken in AuthContext.
+  // `token` comes back only when the password was changed
   apiFetch<{ user: User; token?: string }>('/users/me', { method: 'PATCH', body: JSON.stringify(data) }, token);
 
-// Same generic "upload any file, get a URL" helper as uploadReviewImage below - a named alias so
-// the profile-photo call site reads clearly rather than looking like it's (mis-)reusing a
-// review-photo function.
+// Same generic "upload any file, get a URL" helper as uploadReviewImage below
 export const uploadProfilePhoto = uploadReviewImage;
 
 // ---- Two-factor authentication (enable/disable for an already-signed-in account) ----

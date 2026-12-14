@@ -10,14 +10,12 @@ interface AdminImageDetailsManagerProps {
   images: string[];
   imageDetails: Record<string, ImageDetail>;
   onChange: (details: Record<string, ImageDetail>) => void;
-  /** Shown as each field's placeholder, so it's obvious what an unset image falls back to. */
+  /** Shown as each field's placeholder, so it's obvious what an unset image falls back to */
   defaultName: string;
   defaultDescription: string;
 }
 
-// Ports frontend/components/AdminImageDetailsManager.tsx 1:1 - see there for the full rationale.
-// An admin who never touches this gets exactly today's behavior, since an image only gets an
-// entry in `imageDetails` once at least one field on it is actually filled in.
+// Ports frontend/components/AdminImageDetailsManager.tsx 1:1
 const AdminImageDetailsManager: React.FC<AdminImageDetailsManagerProps> = ({ images, imageDetails, onChange, defaultName, defaultDescription }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

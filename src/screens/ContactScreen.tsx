@@ -19,8 +19,7 @@ const ContactScreen: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [isSent, setIsSent] = useState(false);
-  // The admin-configured support email/phone/address (Settings > Store Configuration on the
-  // website) - was previously hardcoded here to placeholder values that never matched.
+  // The admin-configured support email/phone/address
   const [contactInfo, setContactInfo] = useState<{ emailAddress: string; phoneNumber: string; locationLines: string[] } | null>(null);
 
   useEffect(() => {

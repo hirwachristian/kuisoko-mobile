@@ -8,8 +8,7 @@ import { AdminNotificationsProvider, useAdminNotifications } from '../context/Ad
 import TabBarIcon from '../components/TabBarIcon';
 import { AdminScope, useAdminSurface } from '../components/admin/ui';
 
-// One header style for every admin stack, matching the website admin's page header: white bar,
-// slate hairline, bold (not black-weight) title, slate-50 canvas behind each screen.
+// One header style for every admin stack, matching the website admin's page header
 const useAdminStackOptions = () => {
   const s = useAdminSurface();
   return {
@@ -135,9 +134,7 @@ const AdminTabs: React.FC = () => {
   const { colors, isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { pendingOrdersCount, unreadUsersCount, moreCount } = useAdminNotifications();
-  // The default tab bar height/padding ignores the device's safe-area inset, so on phones with a
-  // home indicator (no physical home button) the icons/labels end up crammed just above it - this
-  // adds the real inset on top of a comfortable base padding instead of a fixed guess.
+  // The default tab bar height/padding ignores the device's safe-area inset
   const bottomPadding = Math.max(insets.bottom, 8);
   return (
     <Tab.Navigator

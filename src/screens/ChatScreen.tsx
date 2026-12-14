@@ -22,9 +22,7 @@ const OPEN_POLL_MS = 4000;
 
 const formatTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
 
-// Ports frontend/components/ChatWidget.tsx: one ongoing thread per customer with the shared admin
-// inbox, polling (no websockets on the website either) - 30s for the online dot, 4s for messages
-// while the thread is open (which also marks admin replies read server-side, same as web).
+// Ports frontend/components/ChatWidget.tsx: one ongoing thread per customer with the shared admin inbox, polling
 const ChatScreen: React.FC = () => {
   const { colors } = useAppTheme();
   const { token } = useAuth();
@@ -45,7 +43,7 @@ const ChatScreen: React.FC = () => {
       const { messages: fetched } = await fetchChatMessages(token);
       setMessages(fetched);
     } catch {
-      // transient network error - keep the existing list, next poll will retry
+      // transient network error
     }
   }, [token]);
 
@@ -96,9 +94,7 @@ const ChatScreen: React.FC = () => {
     }
   };
 
-  // Guards against calling getDocumentAsync a second time while a pick is already in flight -
-  // the native module (ExpoDocumentPicker) throws PickingInProgressException if it's invoked
-  // concurrently, and won't clear that "in progress" flag until the first call actually settles.
+  // Guards against calling getDocumentAsync a second time while a pick is already in flight
   const isPickingDocument = useRef(false);
   const handlePickDocument = async () => {
     if (isPickingDocument.current) return;
@@ -113,10 +109,7 @@ const ChatScreen: React.FC = () => {
     }
   };
 
-  // No requestMediaLibraryPermissionsAsync() gate here on purpose - see ProductDetailScreen.tsx's
-  // handlePickReviewImage for why: launchImageLibraryAsync opens the system picker out-of-process
-  // and doesn't need library-wide access, and pre-requesting that broader permission ourselves is
-  // what breaks in Expo Go with no way to fix it from Settings.
+  // No requestMediaLibraryPermissionsAsync gate here on purpose
   const handlePickLibraryPhoto = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
     if (result.canceled || !result.assets?.[0]) return;
@@ -124,8 +117,7 @@ const ChatScreen: React.FC = () => {
     await sendAttachment(asset.uri, asset.fileName ?? `photo-${Date.now()}.jpg`, asset.mimeType ?? 'image/jpeg');
   };
 
-  // Taking a photo IS a real hardware-access permission (unlike picking from the library), so it
-  // still needs its own explicit request/Settings-fallback pattern.
+  // Taking a photo IS a real hardware-access permission, so it still needs its own explicit request/Settings-fallback pattern
   const handleTakePhoto = async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {

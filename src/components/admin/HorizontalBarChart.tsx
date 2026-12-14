@@ -34,9 +34,7 @@ const Bar: React.FC<{ row: BarRow; maxValue: number; formatValue?: (v: number) =
   );
 };
 
-// Ports the website's horizontal top-products BarChart (recharts `layout="vertical"`) - each bar
-// grows in from 0 width, staggered slightly per row for the same "cascading in" feel as Recharts'
-// default bar animation.
+// Ports the website's horizontal top-products BarChart
 const HorizontalBarChart: React.FC<HorizontalBarChartProps> = ({ data, formatValue }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

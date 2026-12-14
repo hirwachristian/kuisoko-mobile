@@ -11,15 +11,11 @@ interface SparklineProps {
   width?: number;
   height?: number;
   color?: string;
-  /** Renders a small dot at each data point - used by the full-size "line chart" sections, off by
-   * default for the tiny stat-card-style sparklines where dots would be too crowded. */
+  /** Renders a small dot at each data point */
   showDots?: boolean;
 }
 
-// A minimal hand-rolled line chart (no charting library) - SVG paths built from the data directly,
-// since react-native-svg was already a dependency for the logo, avoiding pulling in a whole
-// charting package for a handful of trend lines. Draws itself in the same way
-// AnimatedStatCard's own sparkline does (line stroke swept in, area faded in).
+// A minimal hand-rolled line chart
 const Sparkline: React.FC<SparklineProps> = ({ values, width = 260, height = 56, color, showDots = false }) => {
   const { colors } = useAppTheme();
   const lineColor = color ?? colors.accentText;

@@ -23,10 +23,7 @@ interface WishlistItemCardProps {
   onMoveToCart: () => void;
 }
 
-// A bespoke wishlist card, distinct from the shared ProductCard.tsx (that one stays untouched and
-// keeps backing Shop/Home/Similar Products) - ports the website's redesigned wishlist tab: a
-// category eyebrow, a stock PILL over the image instead of plain text, an explicit remove icon
-// (not just the heart toggle), and a full-width "Move to Cart" action.
+// A bespoke wishlist card, distinct from the shared ProductCard.tsx
 const WishlistItemCard: React.FC<WishlistItemCardProps> = ({ product, onPress, onRemove, onMoveToCart }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

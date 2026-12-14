@@ -12,10 +12,7 @@ interface PaginationProps {
   itemsPerPage: number;
 }
 
-// Shared page-number footer for the two lists that now paginate (My Orders, Wishlist) - mirrors
-// frontend/components/DashboardPagination.tsx's web counterpart. ShopScreen.tsx and
-// AdminDashboardScreen.tsx each already have their own inline Prev/Next footer; left as-is
-// (working, out of scope) rather than retrofitted to this component.
+// Shared page-number footer for the two lists that now paginate
 const Pagination: React.FC<PaginationProps> = ({ currentPage, totalPages, onPageChange, totalItems, itemsPerPage }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

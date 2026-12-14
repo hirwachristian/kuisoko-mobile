@@ -18,7 +18,7 @@ type Sort = 'newest' | 'oldest' | 'total';
 
 const STATUSES: Filter[] = ['All', 'Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Returned'];
 
-/** "9 Sep 2026 · 14:05" in Kigali time, same as the website's order rows. */
+/** "9 Sep 2026 · 14:05" in Kigali time, same as the website's order rows */
 const rowDate = (iso: string) => {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
@@ -55,8 +55,7 @@ const AdminOrdersScreen: React.FC<Props> = ({ navigation }) => {
     setIsRefreshing(false);
   };
 
-  // Orders matching the search only - the tab counts come from this, so each tab shows how many
-  // results it would give for the current search (same as the website).
+  // Orders matching the search
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return orders;
@@ -142,8 +141,7 @@ const AdminOrdersScreen: React.FC<Props> = ({ navigation }) => {
           />
         }
         renderItem={({ item }) => {
-          // Matches the website: an order still unread OR still Pending is flagged "New" until the
-          // admin opens it (the detail screen marks it read and moves Pending -> Processing).
+          // Matches the website: an order still unread OR still Pending is flagged "New" until the admin opens it
           const isNew = item.unread || item.status === 'Pending';
           const itemCount = item.items.reduce((n, i) => n + i.quantity, 0);
           return (

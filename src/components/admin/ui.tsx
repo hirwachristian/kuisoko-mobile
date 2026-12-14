@@ -24,14 +24,7 @@ import { AppColors } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useCountUp } from '../../hooks/useCountUp';
 
-// Shared building blocks for every admin screen. Same visual language as the website's admin
-// (frontend/components/admin/ui.tsx): white cards on a slate-50 canvas, one brand accent
-// (emerald), color reserved for meaning (status, alerts) rather than decoration. Every component
-// pulls live colors from useAppTheme() so dark mode applies automatically.
-//
-// Button, TextField, FieldLabel, StatusBadge and EmptyState are also used by customer screens.
-// Those keep their original storefront look unless rendered inside <AdminScope> (set up once in
-// AdminNavigator), so the admin redesign never changes the shop side.
+// Shared building blocks for every admin screen
 
 type IconType = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 
@@ -94,7 +87,7 @@ const makeSurface = (isDark: boolean, colors: AppColors) => ({
   colors,
   isDark,
 });
-/** Admin surface colors (matches the website admin's slate scale). */
+/** Admin surface colors */
 export const useAdminSurface = (): AdminSurface => {
   const { isDark, colors } = useAppTheme();
   return useMemo(() => makeSurface(isDark, colors), [isDark, colors]);
@@ -104,11 +97,7 @@ export const useAdminSurface = (): AdminSurface => {
  * Page shell
  * -------------------------------------------------------------------------------------------- */
 
-/**
- * Sits directly under the native navigation header (which already shows the title): a one-line
- * description, optional right-aligned actions, and an optional second block (search, tabs).
- * Mirrors the website's PageHeader.
- */
+/** Sits directly under the native navigation header */
 export const ScreenHeader: React.FC<{
   description?: React.ReactNode;
   actions?: React.ReactNode;
@@ -132,7 +121,7 @@ export const ScreenHeader: React.FC<{
   );
 };
 
-/** Full-screen loading spinner on the admin canvas color. */
+/** Full-screen loading spinner on the admin canvas color */
 export const LoadingScreen: React.FC = () => {
   const s = useAdminSurface();
   return (
@@ -170,7 +159,7 @@ export const Card: React.FC<{ children: React.ReactNode; style?: any; padded?: b
   );
 };
 
-/** Title + description + optional actions at the top of a Card. */
+/** Title + description + optional actions at the top of a Card */
 export const CardHeader: React.FC<{
   title: string;
   description?: React.ReactNode;
@@ -203,7 +192,7 @@ export const SectionTitle: React.FC<{
   );
 };
 
-/** Small uppercase group label, e.g. "Today" above a list section. */
+/** Small uppercase group label, e.g. "Today" above a list section */
 export const GroupLabel: React.FC<{ children: React.ReactNode; color?: string; icon?: IconType; style?: ViewStyle }> = ({ children, color, icon: Icon, style }) => {
   const s = useAdminSurface();
   const c = color ?? s.muted;
@@ -240,7 +229,7 @@ export const TextField: React.FC<TextInputProps & { style?: TextStyle | ViewStyl
   return <TextInput style={[base, style]} placeholderTextColor={inAdmin ? s.faint : colors.slate400} {...props} />;
 };
 
-/** Search input with a leading icon and a clear button. */
+/** Search input with a leading icon and a clear button */
 export const SearchField: React.FC<{
   value: string;
   onChangeText: (v: string) => void;
@@ -356,7 +345,7 @@ export const Button: React.FC<ButtonProps> = ({ label, onPress, variant = 'prima
   );
 };
 
-/** Square icon-only button (refresh, add, delete...). */
+/** Square icon-only button */
 export const IconButton: React.FC<{
   icon: IconType;
   onPress: () => void;
@@ -394,7 +383,7 @@ export const IconButton: React.FC<{
   );
 };
 
-/** Text link-style action (e.g. "View all"). */
+/** Text link-style action */
 export const LinkButton: React.FC<{ label: string; onPress: () => void; icon?: IconType; tone?: 'accent' | 'danger' | 'muted'; disabled?: boolean }> = ({
   label, onPress, icon: Icon, tone = 'accent', disabled,
 }) => {
@@ -412,17 +401,14 @@ export type TabItem<T extends string> = {
   value: T;
   label: string;
   count?: number;
-  /** Color for a small status dot before the label. */
+  /** Color for a small status dot before the label */
   dot?: string;
-  /** Draw the count in amber when inactive, for "needs attention" tabs. */
+  /** Draw the count in amber when inactive, for "needs attention" tabs */
   highlight?: boolean;
   icon?: IconType;
 };
 
-/**
- * Filter / section tabs as wrapping chips, so every tab is always visible (no hidden sideways
- * scrolling) - same as the website's Tabs on phones.
- */
+/** Filter / section tabs as wrapping chips, so every tab is always visible */
 export function Tabs<T extends string>({
   items,
   value,
@@ -491,7 +477,7 @@ export function Tabs<T extends string>({
   );
 }
 
-/** A pill-style segmented control, used for time ranges and short list filters. */
+/** A pill-style segmented control, used for time ranges and short list filters */
 export function SegmentedControl<T extends string>({
   value,
   onChange,
@@ -503,7 +489,7 @@ export function SegmentedControl<T extends string>({
   onChange: (v: T) => void;
   options: { value: T; label: string; count?: number; countColor?: string }[];
   style?: ViewStyle;
-  /** Make every option share the full width equally. */
+  /** Make every option share the full width equally */
   stretch?: boolean;
 }) {
   const s = useAdminSurface();
@@ -545,7 +531,7 @@ export function SegmentedControl<T extends string>({
   );
 }
 
-/** On/off switch drawn like the website's switchInputClass. */
+/** On/off switch drawn like the website's switchInputClass */
 export const Switch: React.FC<{ value: boolean; onValueChange: (v: boolean) => void; disabled?: boolean; accessibilityLabel?: string }> = ({
   value, onValueChange, disabled, accessibilityLabel,
 }) => {
@@ -588,7 +574,7 @@ interface SwitchRowProps {
   description?: string;
   disabled?: boolean;
 }
-/** A labeled row with a switch on the right. */
+/** A labeled row with a switch on the right */
 export const ToggleRow: React.FC<SwitchRowProps> = ({ label, value, onToggle, description, disabled }) => {
   const s = useAdminSurface();
   return (
@@ -626,7 +612,7 @@ export const Badge: React.FC<{ tone?: Tone; dot?: boolean; children: React.React
   );
 };
 
-/** One distinct color per order status, so statuses can be told apart at a glance. */
+/** One distinct color per order status, so statuses can be told apart at a glance */
 export const ORDER_STATUS_TONE: Record<string, Tone> = {
   Pending: 'amber',
   Processing: 'blue',
@@ -635,7 +621,7 @@ export const ORDER_STATUS_TONE: Record<string, Tone> = {
   Cancelled: 'red',
   Returned: 'neutral',
 };
-/** Hex equivalents of ORDER_STATUS_TONE, for charts and dots. */
+/** Hex equivalents of ORDER_STATUS_TONE, for charts and dots */
 export const ORDER_STATUS_HEX: Record<string, string> = {
   Pending: '#f59e0b',
   Processing: '#3b82f6',
@@ -655,7 +641,7 @@ export const PaymentStatusBadge: React.FC<{ status?: string }> = ({ status }) =>
   return <Badge tone={tone}>{st.charAt(0).toUpperCase() + st.slice(1)}</Badge>;
 };
 
-// Used by customer screens (order history/detail) - kept as-is so their look doesn't change.
+// Used by customer screens
 export const getStatusPalette = (colors: AppColors): Record<string, { bg: string; fg: string }> => ({
   Pending: { bg: colors.amber50, fg: colors.amber800 },
   Processing: { bg: colors.orange50, fg: colors.orange800 },
@@ -684,7 +670,7 @@ export const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
   );
 };
 
-/** Small numeric pill (unread counts). */
+/** Small numeric pill */
 export const CountPill: React.FC<{ count: number; tone?: 'green' | 'red' | 'amber' }> = ({ count, tone = 'green' }) => {
   const bg = tone === 'red' ? '#f43f5e' : tone === 'amber' ? '#f59e0b' : '#059669';
   return (
@@ -694,7 +680,7 @@ export const CountPill: React.FC<{ count: number; tone?: 'green' | 'red' | 'ambe
   );
 };
 
-/** Round initials avatar. */
+/** Round initials avatar */
 export const Avatar: React.FC<{ name: string; size?: number; tone?: Tone }> = ({ name, size = 40, tone = 'green' }) => {
   const c = useTone(tone);
   const initials = (name || '').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('') || '?';
@@ -705,7 +691,7 @@ export const Avatar: React.FC<{ name: string; size?: number; tone?: Tone }> = ({
   );
 };
 
-/** Colored rounded-square icon chip. */
+/** Colored rounded-square icon chip */
 export const IconChip: React.FC<{ icon: IconType; tone?: Tone; size?: number; round?: boolean }> = ({ icon: Icon, tone = 'green', size = 36, round }) => {
   const c = useTone(tone);
   return (
@@ -719,10 +705,7 @@ export const IconChip: React.FC<{ icon: IconType; tone?: Tone; size?: number; ro
  * Data display
  * -------------------------------------------------------------------------------------------- */
 
-/**
- * Empty state. New screens pass icon/title/description; older callers pass `label` and get the
- * same look with just a line of muted text.
- */
+/** Empty state */
 export const EmptyState: React.FC<{
   label?: string;
   icon?: IconType;
@@ -750,7 +733,7 @@ export const RowBetween: React.FC<{ children: React.ReactNode; style?: ViewStyle
   <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, style]}>{children}</View>
 );
 
-/** Label/value line used in detail cards. */
+/** Label/value line used in detail cards */
 export const InfoRow: React.FC<{ label: string; value: React.ReactNode; strong?: boolean; last?: boolean }> = ({ label, value, strong, last }) => {
   const s = useAdminSurface();
   return (
@@ -765,7 +748,7 @@ export const InfoRow: React.FC<{ label: string; value: React.ReactNode; strong?:
   );
 };
 
-/** Thin horizontal progress bar. */
+/** Thin horizontal progress bar */
 export const ProgressBar: React.FC<{ percent: number; color?: string; height?: number }> = ({ percent, color = '#10b981', height = 6 }) => {
   const s = useAdminSurface();
   return (
@@ -784,11 +767,7 @@ const AnimatedPolygon = Animated.createAnimatedComponent(Polygon);
 const SPARK_W = 100;
 const SPARK_H = 28;
 
-/**
- * A KPI tile: label, big number (counts up), an honest comparison against the previous period,
- * and an optional sparkline drawn from real daily values. Same neutral style as the website's
- * StatCard - the number is the hero, not the card's background color.
- */
+/** A KPI tile: label, big number, an honest comparison against the previous period */
 export const StatCard: React.FC<{
   label: string;
   value: number;
@@ -876,11 +855,7 @@ export const StatCard: React.FC<{
  * Bottom sheet dialog
  * -------------------------------------------------------------------------------------------- */
 
-/**
- * A dialog that slides up from the bottom - the phone version of the website's modals (which are
- * also bottom sheets on small screens). Title row with a close button, scrollable body, and an
- * optional pinned footer for the primary actions. Tapping the dimmed backdrop closes it.
- */
+/** A dialog that slides up from the bottom */
 export const Sheet: React.FC<{
   visible: boolean;
   onClose: () => void;
@@ -942,7 +917,7 @@ export const Sheet: React.FC<{
  * Date & money helpers shared by admin lists
  * -------------------------------------------------------------------------------------------- */
 
-/** "12 Nov" this year, "12 Nov 2025" otherwise. */
+/** "12 Nov" this year, "12 Nov 2025" otherwise */
 export const shortDate = (iso?: string | null) => {
   if (!iso) return '';
   const d = new Date(iso);
@@ -951,7 +926,7 @@ export const shortDate = (iso?: string | null) => {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric' });
 };
 
-/** "Just now", "5m ago", "3h ago", "Yesterday 14:05", "Mon 09:12", "12 Nov". */
+/** "Just now", "5m ago", "3h ago", "Yesterday 14:05", "Mon 09:12", "12 Nov" */
 export const timeAgo = (iso?: string | number | null) => {
   if (!iso) return '';
   const t = typeof iso === 'number' ? iso : new Date(iso).getTime();
@@ -970,7 +945,7 @@ export const timeAgo = (iso?: string | number | null) => {
   return shortDate(d.toISOString());
 };
 
-/** Day bucket label for grouped lists: Today / Yesterday / This week / Earlier. */
+/** Day bucket label for grouped lists: Today / Yesterday / This week / Earlier */
 export const dayGroup = (t: number) => {
   const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
   const st = startOfToday.getTime();

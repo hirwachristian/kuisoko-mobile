@@ -6,10 +6,7 @@ import { useAppTheme } from '../../context/ThemeContext';
 
 const STEPS = ['Cart', 'Address', 'Payment'] as const;
 
-// Ports frontend/pages/CartCheckout.tsx's numbered stepper (Cart -> Address -> Payment) that sits
-// above the flow on the website - since each step here is its own React Navigation screen rather
-// than one component switching on `step`, this renders standalone at the top of each of the three
-// screens instead of being driven by shared state.
+// Ports frontend/pages/CartCheckout.tsx's numbered stepper that sits above the flow on the website
 const CheckoutStepper: React.FC<{ currentStep: 1 | 2 | 3 }> = ({ currentStep }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

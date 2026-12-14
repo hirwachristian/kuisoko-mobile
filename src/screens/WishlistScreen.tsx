@@ -28,10 +28,7 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
 ];
 const WISHLIST_PER_PAGE = 4;
 
-// Ports frontend/pages/UserDashboard.tsx's wishlist redesign: search, a real category filter
-// (product.category is genuine data), a sort option, a header "Move All to Cart", and pagination -
-// none of which existed on this screen before. Mirrors ShopScreen.tsx's own search-bar +
-// filters-modal idiom rather than inventing a new one.
+// Ports frontend/pages/UserDashboard.tsx's wishlist redesign
 const WishlistScreen: React.FC<Props> = ({ navigation }) => {
   const { colors } = useAppTheme();
   const { t } = useLanguage();

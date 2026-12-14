@@ -10,9 +10,7 @@ interface TabBarIconProps {
   badge?: number;
 }
 
-// A soft rounded highlight behind the active tab's icon (common in polished bottom-nav bars) so
-// the active state reads clearly at a glance instead of relying on icon color alone. `badge`
-// (e.g. cart item count) renders as a small pill in the corner, matching the website's cart badge.
+// A soft rounded highlight behind the active tab's icon so the active state reads clearly at a glance
 const TabBarIcon: React.FC<TabBarIconProps> = ({ Icon, color, focused, badge }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

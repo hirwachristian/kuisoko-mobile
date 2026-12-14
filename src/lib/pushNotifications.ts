@@ -4,9 +4,7 @@ import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { registerPushToken, unregisterPushToken } from '../api/customer';
 
-// Notifications this app cares about (order status, chat replies) should still show while the app
-// is open in the foreground, not just when backgrounded - matches how a native app is expected to
-// behave, unlike the default Expo behavior of suppressing foreground alerts.
+// Notifications this app cares about should still show while the app is open in the foreground, not just when backgrounded
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -17,15 +15,10 @@ Notifications.setNotificationHandler({
   }),
 });
 
-// Remembered so logout can unregister the exact token this device registered, without needing to
-// re-derive it (getExpoPushTokenAsync is itself a network call, not worth repeating on sign-out).
+// Remembered so logout can unregister the exact token this device registered, without needing to re-derive it
 let registeredToken: string | null = null;
 
-/** Best-effort: requests notification permission and registers this device's Expo push token
- * against the signed-in account. Never throws - a user must still be able to sign in/use the app
- * even if push registration fails (denied permission, simulator with no push capability, no
- * network, etc.). Requires a real device - the push service has nothing to register a token
- * against on a simulator/emulator. */
+/** Best-effort: requests notification permission and registers this device's Expo push token against the signed-in account */
 export async function registerForPushNotifications(authToken: string): Promise<void> {
   if (!Device.isDevice) return;
   try {
@@ -49,12 +42,11 @@ export async function registerForPushNotifications(authToken: string): Promise<v
     registeredToken = expoPushToken;
     await registerPushToken(expoPushToken, Platform.OS === 'ios' ? 'ios' : 'android', authToken);
   } catch {
-    // Best-effort - see function comment.
+    // Best-effort
   }
 }
 
-/** Best-effort: tells the backend to stop sending pushes to this device's token. Called on
- * logout, before the auth token itself is discarded. */
+/** Best-effort: tells the backend to stop sending pushes to this device's token */
 export async function unregisterPushNotifications(authToken: string): Promise<void> {
   if (!registeredToken) return;
   try {

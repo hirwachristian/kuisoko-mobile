@@ -64,8 +64,7 @@ const OrderHistoryScreen: React.FC<Props> = ({ navigation }) => {
     setPage(1);
   };
 
-  // Ports OrderDetailScreen.handleBuyAgain onto the list row - a delivered order can be
-  // re-ordered right from the list, not just from its own detail screen.
+  // Ports OrderDetailScreen.handleBuyAgain onto the list row
   const handleBuyAgain = async (order: Order) => {
     for (const item of order.items) {
       if (item.productId) {

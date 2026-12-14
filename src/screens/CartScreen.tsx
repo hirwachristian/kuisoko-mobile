@@ -20,9 +20,7 @@ type Props = BottomTabScreenProps<CustomerTabParamList, 'Cart'> & {
 
 const formatPrice = (value: number) => `RWF ${Math.round(value).toLocaleString()}`;
 
-// The server only stores {productId, quantity, selectedColor, selectedSize, unitPrice} - every
-// cart/checkout screen joins that against the live product catalog for name/image/current price,
-// same as the website (frontend/pages/CartCheckout.tsx derives cartItems the same way).
+// The server only stores {productId, quantity, selectedColor, selectedSize, unitPrice}
 const CartScreen: React.FC<Props> = ({ navigation }) => {
   const { colors } = useAppTheme();
   const { t } = useLanguage();

@@ -15,17 +15,12 @@ interface DonutChartProps {
   size?: number;
   strokeWidth?: number;
   centerLabel?: string;
-  /** When set, tapping a slice/legend row shows its own formatted value + percent in the center,
-   * mirroring the website's hover "active shape" detail (frontend/components/AdminDashboardContent.tsx). */
+  /** When set, tapping a slice/legend row shows its own formatted value + percent in the center */
   formatValue?: (value: number) => string;
   totalCaption?: string;
 }
 
-// Hand-rolled donut (stacked SVG circle strokes) rather than a charting dependency. Grows in with
-// a scale+fade pop on mount/data change (Recharts' default Pie entrance is a sweep animation this
-// approximates closely enough without fragile per-arc timing math), and supports tapping a slice
-// or legend row to show that segment's detail in the center - the touch equivalent of the
-// website's hover-to-reveal interaction.
+// Hand-rolled donut rather than a charting dependency
 const DonutChart: React.FC<DonutChartProps> = ({ segments, size = 160, strokeWidth = 22, centerLabel, formatValue, totalCaption = 'TOTAL' }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

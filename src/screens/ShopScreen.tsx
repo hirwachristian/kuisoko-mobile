@@ -24,9 +24,7 @@ type Props = BottomTabScreenProps<CustomerTabParamList, 'Shop'> & {
 type SortOption = 'newest' | 'price-low' | 'price-high';
 const ITEMS_PER_PAGE = 6;
 
-// Ports frontend/pages/ProductListing.tsx: everything here is client-side (one GET /products call,
-// then filter/sort/paginate in memory) - matching the website exactly rather than inventing a
-// server-side search API that doesn't exist.
+// Ports frontend/pages/ProductListing.tsx: everything here is client-side
 const ShopScreen: React.FC<Props> = ({ route, navigation }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
@@ -58,12 +56,7 @@ const ShopScreen: React.FC<Props> = ({ route, navigation }) => {
 
   useEffect(() => { load().finally(() => setIsLoading(false)); }, [load]);
 
-  // A key left out of the params object entirely ("just switch to the Shop tab") means "leave
-  // whatever filter is already active alone"; `category: null` / `deals: false` are the explicit
-  // "clear this filter" signals callers like HomeScreen's "Explore More"/"See all" links and
-  // CartScreen's "Continue Shopping" use - without that distinction, navigating here with no
-  // params at all couldn't be told apart from "don't change anything," which previously left a
-  // stale `deals: true` (or category) from an earlier visit showing by mistake.
+  // A key left out of the params object entirely means "leave whatever filter is already active alone"; `category: null` /
   useFocusEffect(
     useCallback(() => {
       if (route.params?.category !== undefined) {
@@ -75,8 +68,6 @@ const ShopScreen: React.FC<Props> = ({ route, navigation }) => {
   );
 
   // Ports frontend/pages/ProductListing.tsx: picking a category clears any subcategory selection
-  // (the website does this implicitly by replacing its whole query-string object) - a subcategory
-  // only ever makes sense scoped to the category it belongs to.
   const handleSelectCategory = (category: string | null) => {
     setActiveCategory(category);
     setActiveSubCategory(null);
@@ -85,10 +76,7 @@ const ShopScreen: React.FC<Props> = ({ route, navigation }) => {
 
   const activeCategoryData = categories.find((c) => c.name === activeCategory);
 
-  // Ports frontend/components/Navbar.tsx's camera search + backend/src/routes/products.ts's
-  // POST /products/search-by-image: uploads the photo, backend hashes it and ranks the catalog by
-  // Hamming distance, returns up to 12 visual matches. Results REPLACE the normal listing (same
-  // "bypass" behavior as the website's imageSearchProducts) until cleared.
+  // Ports frontend/components/Navbar.tsx's camera search + backend/src/routes/products.ts's POST /products/search-by-image
   const runImageSearch = async (uri: string, name: string, mimeType: string) => {
     setScanImageUri(uri);
     setScanStatus('scanning');
@@ -108,10 +96,7 @@ const ShopScreen: React.FC<Props> = ({ route, navigation }) => {
     runImageSearch(scanImageUri, `search-${Date.now()}.jpg`, 'image/jpeg');
   };
 
-  // No requestMediaLibraryPermissionsAsync() gate here on purpose - see ProductDetailScreen.tsx's
-  // handlePickReviewImage for why: launchImageLibraryAsync opens the system picker out-of-process
-  // and doesn't need library-wide access, and pre-requesting that broader permission ourselves is
-  // what breaks in Expo Go with no way to fix it from Settings.
+  // No requestMediaLibraryPermissionsAsync gate here on purpose
   const handleImageSearchFromLibrary = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
     if (result.canceled || !result.assets?.[0]) return;
@@ -119,8 +104,7 @@ const ShopScreen: React.FC<Props> = ({ route, navigation }) => {
     await runImageSearch(asset.uri, asset.fileName ?? `search-${Date.now()}.jpg`, asset.mimeType ?? 'image/jpeg');
   };
 
-  // Taking a photo IS a real hardware-access permission (unlike picking from the library), so it
-  // still needs its own explicit request/Settings-fallback pattern.
+  // Taking a photo IS a real hardware-access permission, so it still needs its own explicit request/Settings-fallback pattern
   const handleImageSearchFromCamera = async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
@@ -225,13 +209,7 @@ const ShopScreen: React.FC<Props> = ({ route, navigation }) => {
         }}
       />
 
-      {/* Subcategories for the selected category - ports the website's per-category accordion
-          (Category.sections[].items, grouped under each section's title) as wrapped chips, which
-          fits a phone screen far better than a nested sidebar list. Filters against
-          product.subCategory by exact string match, same as the website. Auto-expands whenever a
-          new category is picked (handleSelectCategory), but the chevron lets the user hide it
-          without losing the active category/subcategory filter, matching the website's collapsible
-          accordion behavior. */}
+      {/* Subcategories for the selected category */}
       {activeCategoryData && activeCategoryData.sections.some((s) => s.items.length > 0) && (
         <View style={styles.subCategoryPanel}>
           <TouchableOpacity

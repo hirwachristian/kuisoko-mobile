@@ -24,21 +24,15 @@ interface AuthContextValue {
   verifyTwoFactorCode: (code: string) => Promise<LoginResult>;
   logout: () => Promise<void>;
   updateLocalUser: (user: User) => void;
-  /** Persists a session obtained outside the login form (e.g. right after Sign Up returns its
-   * own {user, token}) - shares the same SecureStore-backed persistence as login/2FA instead of
-   * duplicating it, and lets a fresh signup land the user straight in instead of re-prompting
-   * them to sign in with the password they just typed. */
+  /** Persists a session obtained outside the login form */
   completeAuth: (user: User, token: string) => Promise<void>;
-  /** Swaps in a fresh session token, e.g. the one PATCH /users/me returns after a password
-   * change (changing the password ends every earlier session, this one included). */
+  /** Swaps in a fresh session token, e.g. the one PATCH /users/me returns after a password change */
   adoptToken: (token: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-// SecureStore (backed by iOS Keychain / Android Keystore) is the mobile equivalent of the
-// website's localStorage token - it's encrypted at rest, which matters here since this is a
-// physical device that could be lost or shared, not a browser tab.
+// SecureStore is the mobile equivalent of the website's localStorage token
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -113,9 +107,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setToken(newToken);
   };
 
-  // The server rejected the stored session (see onSessionExpired in api/client.ts). Only acts when
-  // the rejected token is still the current one, so a late reply to a request made with an older
-  // token (e.g. just before a password change swapped it) can't sign the person out.
+  // The server rejected the stored session
   useEffect(() => {
     if (!token) return;
     return onSessionExpired((rejectedToken) => {
@@ -136,19 +128,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setPendingToken(null);
   };
 
-  // Covers every path that lands a token in state - initial auto-login from SecureStore, login(),
-  // verifyTwoFactorCode(), and completeAuth() (post-signup) - with one registration call instead
-  // of duplicating it in each. Best-effort (see pushNotifications.ts); never blocks sign-in.
+  // Covers every path that lands a token in state
   useEffect(() => {
     if (token) registerForPushNotifications(token);
   }, [token]);
 
-  // Lets screens (e.g. Account & Security, after PATCH /users/me or a 2FA change) sync the
-  // in-memory user with the server's response without a full re-fetch/re-login.
+  // Lets screens sync the in-memory user with the server's response without a full re-fetch/re-login
   const updateLocalUser = (updated: User) => setUser(updated);
 
-  // Tags crash reports with who hit them (a no-op until EXPO_PUBLIC_SENTRY_DSN is set - see
-  // errorReporting.ts) - matches the website's own Sentry user-context wiring.
+  // Tags crash reports with who hit them
   useEffect(() => {
     setUserContext(user ? { id: user.id, email: user.email, username: user.username } : null);
   }, [user]);

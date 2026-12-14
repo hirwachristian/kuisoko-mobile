@@ -83,7 +83,7 @@ const AdminAccountSecurityScreen: React.FC = () => {
     setIsSavingPassword(true);
     try {
       const result = await updateMe({ currentPassword, password: newPassword }, token);
-      // The new password ends every earlier session; stay signed in here with the fresh token.
+      // The new password ends every earlier session; stay signed in here with the fresh token
       if (result.token) await adoptToken(result.token);
       setCurrentPassword('');
       setNewPassword('');

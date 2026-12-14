@@ -26,9 +26,7 @@ const TYPE_META: Record<WalletTransaction['type'], { icon: typeof ArrowDownToLin
   purchase: { icon: ArrowUpFromLine, sign: '-' },
 };
 
-// Ports frontend/pages/CartCheckout.tsx's / CheckoutPaymentScreen.tsx's mobile-money
-// request->poll->settle flow for a wallet top-up instead of an order payment - same 3s-interval
-// polling capped at 40 attempts, pointed at /api/wallet/topup/* instead of /api/momo|paypack/*.
+// Ports frontend/pages/CartCheckout.tsx's / CheckoutPaymentScreen.tsx's mobile-money request->poll->settle flow for a wallet top-up instead of an order payment
 const WalletScreen: React.FC = () => {
   const { colors } = useAppTheme();
   const { t } = useLanguage();
@@ -80,7 +78,7 @@ const WalletScreen: React.FC = () => {
           setStage('idle');
         }
       } catch {
-        // transient network error - keep polling until attempt cap
+        // transient network error
       }
     }, 3000);
   };

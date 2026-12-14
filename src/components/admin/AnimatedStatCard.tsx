@@ -11,8 +11,7 @@ export type StatCardColor = 'emerald' | 'orange' | 'blue' | 'purple' | 'amber';
 
 interface Palette { bg: string; border: string; label: string; value: string; iconBg: string; iconText: string; caption: string; stroke: string; fill: string }
 
-// Matches frontend/components/AnimatedStatCard.tsx's COLOR_STYLES exactly, light and dark
-// variants both (e.g. `bg-emerald-50 dark:bg-emerald-950`, `text-emerald-700 dark:text-emerald-300`).
+// Matches frontend/components/AnimatedStatCard.tsx's COLOR_STYLES exactly, light and dark variants both
 const LIGHT_STYLES: Record<StatCardColor, Palette> = {
   emerald: { bg: '#ecfdf5', border: '#d1fae5', label: '#064e3b', value: '#022c22', iconBg: '#ffffff', iconText: '#047857', caption: '#059669', stroke: '#059669', fill: 'rgba(5,150,105,0.16)' },
   orange: { bg: '#fff7ed', border: '#ffedd5', label: '#7c2d12', value: '#431407', iconBg: '#ffffff', iconText: '#c2410c', caption: '#ea580c', stroke: '#ea580c', fill: 'rgba(234,88,12,0.16)' },
@@ -42,9 +41,7 @@ interface AnimatedStatCardProps {
 const CHART_W = 130;
 const CHART_H = 34;
 
-// Ports frontend/components/AnimatedStatCard.tsx: the value counts up from 0 on mount (useCountUp,
-// unchanged), and the sparkline draws itself in - the area fades in (opacity 0->1) while the line
-// animates like Motion's `pathLength` (dashoffset swept from the polyline's full length to 0).
+// Ports frontend/components/AnimatedStatCard.tsx: the value counts up from 0 on mount, and the sparkline draws itself in
 const AnimatedStatCard: React.FC<AnimatedStatCardProps> = ({ label, value, Icon, caption, color, formatValue, sparkline, trendPercent }) => {
   const { isDark } = useAppTheme();
   const c = (isDark ? DARK_STYLES : LIGHT_STYLES)[color];

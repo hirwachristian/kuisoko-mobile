@@ -24,11 +24,7 @@ type Props = BottomTabScreenProps<CustomerTabParamList, 'Home'> & {
 const screenWidth = Dimensions.get('window').width;
 const HERO_HEIGHT = 340;
 
-// Used whenever the admin hasn't configured any hero images yet (GET /site-images/public comes
-// back empty) - the same 5 images as frontend/pages/Home.tsx's own DEFAULT_HERO_SLIDES fallback;
-// the first two are the same Unsplash photos, the last three are the website's own bundled
-// creative, served as static assets off its production domain since the mobile app has no bundled
-// copy of them.
+// Used whenever the admin hasn't configured any hero images yet
 const DEFAULT_HERO_SLIDES = [
   'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&q=80',
   'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1200&q=80',
@@ -48,25 +44,17 @@ const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const [error, setError] = useState<string | null>(null);
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroImages, setHeroImages] = useState<string[]>([]);
-  // RN 0.88 gave ScrollView's imperative handle its own ScrollViewInstance type, distinct from
-  // the component type itself - React.ComponentRef resolves to whatever that actually is, so this
-  // stays correct across RN ref-typing changes instead of hardcoding a type name tied to one version.
+  // RN 0.88 gave ScrollView's imperative handle its own ScrollViewInstance type, distinct from the component type itself
   const heroScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const heroSlides = heroImages.length > 0 ? heroImages : DEFAULT_HERO_SLIDES;
-  // Ports frontend/pages/Home.tsx's hero transition: each slide starts slightly zoomed in
-  // (scale-105) and settles to its natural size (scale-100) as it becomes active - one Animated
-  // value per slide so the effect replays every time that slide comes back around, not just once.
-  // Rebuilt (not a plain useRef) whenever the slide COUNT changes - e.g. once the admin-configured
-  // list replaces the default array - so this never indexes past the end of a shorter/longer list.
+  // Ports frontend/pages/Home.tsx's hero transition
   const heroScales = useMemo(() => heroSlides.map(() => new Animated.Value(1.08)), [heroSlides.length]);
 
   useEffect(() => {
     fetchSiteImages().then(({ heroImages: fetched }) => setHeroImages(fetched)).catch(() => {});
   }, []);
 
-  // The fetched list can legitimately have a different length than the default one it replaces -
-  // if the currently-shown slide index would now point past the end, snap back to the first slide
-  // rather than crash on an out-of-bounds Animated.Image/heroScales lookup.
+  // The fetched list can legitimately have a different length than the default one it replaces
   useEffect(() => {
     if (heroIndex >= heroSlides.length) {
       setHeroIndex(0);
@@ -123,8 +111,7 @@ const HomeScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const featuredProducts = products.filter((p) => p.featured);
-  // One representative image per category - the highest-priced product's first image, matching
-  // the website's category showcase derivation (frontend/pages/Home.tsx categoryShowcase).
+  // One representative image per category
   const categoryShowcase = categories
     .map((cat) => {
       const inCategory = products.filter((p) => p.category === cat.name);
@@ -178,10 +165,7 @@ const HomeScreen: React.FC<Props> = ({ navigation }) => {
             ))}
           </ScrollView>
 
-          {/* Full website hero copy (frontend/pages/Home.tsx): "KuIsoko: Your Marketplace, Your
-              Way" built from the same 4 title keys, same subtitle, and the same two CTAs - "My
-              Deals" only when there's actually a live discount to show, matching the website's own
-              conditional. */}
+          {/* Full website hero copy */}
           <View style={styles.heroContent} pointerEvents="box-none">
             <Text style={styles.heroHeading}>
               <Text style={styles.heroHeadingKu}>{t('home_hero_title_1')}</Text>

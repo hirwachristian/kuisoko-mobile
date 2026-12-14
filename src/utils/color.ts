@@ -1,6 +1,4 @@
-// Blends a hex color toward white (positive percent) or black (negative percent) - used to
-// derive the highlight/shadow stops for the exploded pie chart's glossy per-slice gradient from
-// just its one base color, rather than hand-picking three colors per status.
+// Blends a hex color toward white or black
 export function shadeColor(hex: string, percent: number): string {
   const num = parseInt(hex.replace('#', ''), 16);
   const target = percent > 0 ? 255 : 0;

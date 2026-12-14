@@ -62,10 +62,7 @@ export default function App() {
     onLayout();
   }, [onLayout]);
 
-  // Tapping a push notification (app backgrounded or fully closed) should open the screen it's
-  // about, not just bring the app to the foreground on whatever screen it was last on. Also
-  // checks for a notification that launched the app cold (getLastNotificationResponseAsync) -
-  // addNotificationResponseReceivedListener alone only fires for taps while already running.
+  // Tapping a push notification should open the screen it's about
   useEffect(() => {
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
       navigateFromNotificationData(response.notification.request.content.data as Record<string, unknown>);

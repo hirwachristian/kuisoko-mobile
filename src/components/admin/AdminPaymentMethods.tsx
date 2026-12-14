@@ -12,9 +12,7 @@ import MtnBadge from './MtnBadge';
 
 const METHOD_TYPES = ['MTN', 'Airtel', 'Momo Pay', 'Paypack', 'Cash on Delivery'];
 
-// Ports frontend/components/AdminPaymentMethods.tsx 1:1 - lets an admin add/enable/disable/remove
-// the payment options shown to customers at checkout (the same GET/PUT /settings/payment-methods
-// the website's checkout reads from).
+// Ports frontend/components/AdminPaymentMethods.tsx 1:1
 const AdminPaymentMethods: React.FC = () => {
   const { token } = useAuth();
   const { colors } = useAppTheme();

@@ -16,14 +16,7 @@ interface DeliveryTrackingMapProps {
   style?: StyleProp<ViewStyle>;
 }
 
-// Ports frontend/components/DeliveryMap.tsx: react-native-maps needs native code Expo Go doesn't
-// bundle (it requires a custom dev-client build, which isn't this project's workflow), so this
-// uses the exact same approach the website already does instead - Leaflet + free OpenStreetMap
-// tiles inside a WebView, no API key, works in Expo Go out of the box. Store/destination are
-// static circle markers with a dashed route line between them, matching the website 1:1; the one
-// deliberate difference is the rider marker itself - a bike emoji instead of a plain pin, and its
-// position is smoothly animated between poll fixes (requestAnimationFrame tween + a panned camera)
-// rather than jumping, so it actually reads as "moving" the way live navigation apps do.
+// Ports frontend/components/DeliveryMap.tsx: react-native-maps needs native code Expo Go doesn't bundle
 const buildHtml = (rider: LatLng, store: LatLng | null, destination: LatLng | null, isStale: boolean) => `<!DOCTYPE html>
 <html>
 <head>
@@ -93,16 +86,12 @@ const buildHtml = (rider: LatLng, store: LatLng | null, destination: LatLng | nu
 </html>`;
 
 const DeliveryTrackingMap: React.FC<DeliveryTrackingMapProps> = ({ riderLat, riderLng, isStale, destination, store, style }) => {
-  // WebView's own type is generic (`class WebView<P = undefined>`), and that default collapses
-  // its props to `never` unless the type argument is supplied explicitly here and at the JSX
-  // usage below - this project doesn't use the extra-methods slot P exists for, so `{}` is right.
+  // WebView's own type is generic, and that default collapses its props to `never`
   const webViewRef = useRef<WebView<{}>>(null);
   const isReadyRef = useRef(false);
   const [initial] = useState({ lat: riderLat, lng: riderLng, store: store ?? null, destination: destination ?? null });
 
-  // The HTML (map/markers/route) is built once from whatever coordinates were available at
-  // mount - store/destination never change mid-order, and rebuilding the whole page on every
-  // rider poll would reload the map and lose the smooth-move effect entirely.
+  // The HTML is built once from whatever coordinates were available at mount
   const html = useMemo(
     () => buildHtml({ lat: initial.lat, lng: initial.lng }, initial.store, initial.destination, isStale),
     [initial]

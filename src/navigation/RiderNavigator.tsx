@@ -12,8 +12,7 @@ import RiderHistoryScreen from '../screens/rider/RiderHistoryScreen';
 
 const Tab = createBottomTabNavigator();
 
-// Matches AdminMoreMenuScreen's sign-out confirmation - a rider has no "More"/Account tab to tuck
-// this into, so it lives in the header instead (mirrors the website's RiderDashboard header).
+// Matches AdminMoreMenuScreen's sign-out confirmation
 const LogoutButton: React.FC = () => {
   const { logout } = useAuth();
   const { colors } = useAppTheme();
@@ -31,9 +30,7 @@ const LogoutButton: React.FC = () => {
   );
 };
 
-// Ports frontend/pages/RiderDashboard.tsx's two tabs (Active/History) - a rider account gets this
-// instead of AdminNavigator or CustomerNavigator (see RootNavigator.tsx). Deliberately flat, no
-// nested stacks: unlike the admin section, neither tab here drills into its own sub-screens.
+// Ports frontend/pages/RiderDashboard.tsx's two tabs
 const RiderNavigator: React.FC = () => {
   const { colors } = useAppTheme();
   const { t } = useLanguage();

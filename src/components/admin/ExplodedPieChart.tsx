@@ -22,12 +22,7 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const toRad = (deg: number) => (deg * Math.PI) / 180;
 
-// A flat-but-glossy "exploded" pie: each wedge nudged outward from center (matching the reference
-// photo's separated slices) and filled with a radial gradient so it reads as domed/lit rather than
-// flat, without ever tilting into a true 3D perspective - a real 3D pie would visually inflate the
-// front slices relative to the back ones for equal values, which is why dataviz tools like
-// Recharts (what the website itself uses) avoid it. Tapping a slice or legend row highlights it and
-// shows its exact value, the touch equivalent of the website's hover tooltip.
+// A flat-but-glossy "exploded" pie: each wedge nudged outward from center and filled with a radial gradient
 const ExplodedPieChart: React.FC<ExplodedPieChartProps> = ({ segments, size = 190, formatValue }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

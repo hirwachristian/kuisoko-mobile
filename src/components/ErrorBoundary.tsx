@@ -12,10 +12,7 @@ interface State {
   hasError: boolean;
 }
 
-// A single uncaught render error anywhere in the tree used to take down the entire app with a
-// blank/red screen and no way back short of force-quitting. This is the one place that can't use
-// useAppTheme() (a crash inside the theme/navigation tree itself must still be catchable), so it
-// renders with the static light-mode `colors` export instead of the live theme.
+// A single uncaught render error anywhere in the tree used to take down the entire app with a blank/red screen and no way back short of force-quitting
 class ErrorBoundary extends React.Component<Props, State> {
   state: State = { hasError: false };
 

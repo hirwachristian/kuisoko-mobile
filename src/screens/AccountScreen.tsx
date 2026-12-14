@@ -48,7 +48,7 @@ const AccountScreen: React.FC<Props> = ({ navigation }) => {
         setIsSubscribed(true);
       }
     } catch {
-      // leave the toggle as-is on failure - the user can just try again
+      // leave the toggle as-is on failure
     } finally {
       setIsTogglingNewsletter(false);
     }
@@ -113,9 +113,7 @@ const AccountScreen: React.FC<Props> = ({ navigation }) => {
     </View>
   );
 
-  // Browsing as a guest (no account yet) - matches the website's guest-accessible storefront:
-  // the Home/Product Detail screens stay open, but Account prompts to sign in instead of
-  // rendering blank.
+  // Browsing as a guest
   if (!user) {
     return (
       <SafeAreaView style={styles.container}>

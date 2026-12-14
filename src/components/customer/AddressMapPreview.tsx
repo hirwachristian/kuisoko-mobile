@@ -9,9 +9,7 @@ interface AddressMapPreviewProps {
   style?: StyleProp<ViewStyle>;
 }
 
-// A small, honest "here's where this is" map - one static pin, no live tracking. Modeled on
-// DeliveryTrackingMap.tsx's WebView+Leaflet technique, stripped down: no rider marker, no
-// animation, no polling, since a saved address never moves.
+// A small, honest "here's where this is" map
 const buildHtml = (lat: number, lng: number, label: string) => `<!DOCTYPE html>
 <html>
 <head>

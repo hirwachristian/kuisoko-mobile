@@ -24,9 +24,7 @@ const REVENUE_CHART_DAYS = 30;
 const INVENTORY_PER_PAGE = 5;
 const STATUSES = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Returned'];
 
-// Direct ports of frontend/components/AdminDashboardContent.tsx's buildDailySeries /
-// computeTrendPercent - same bucketing and "second half vs first half" comparison, so the
-// sparklines and trend arrows mean exactly the same thing as on the website.
+// Direct ports of frontend/components/AdminDashboardContent.tsx's buildDailySeries / computeTrendPercent
 function buildDailySeries(records: { date: string; value?: number }[], days = SPARKLINE_DAYS): number[] {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -57,7 +55,7 @@ const shortDay = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', mo
 const compactRwf = (n: number) =>
   n >= 1_000_000 ? `RWF ${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M` : n >= 10_000 ? `RWF ${Math.round(n / 1000)}K` : formatRwf(n);
 
-// Collapses the 4-tier scale (out/low/medium/high) into the 3 an admin actually restocks against.
+// Collapses the 4-tier scale into the 3 an admin actually restocks against
 const stockTier = (stock: number): 'out' | 'low' | 'in' => (stock <= 0 ? 'out' : stock < 10 ? 'low' : 'in');
 
 const AdminDashboardScreen: React.FC = () => {
@@ -78,8 +76,7 @@ const AdminDashboardScreen: React.FC = () => {
   const [stockFilter, setStockFilter] = useState<'all' | 'out' | 'low' | 'in'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [inventoryPage, setInventoryPage] = useState(1);
-  // Bumped on every refresh and used as a `key` on the stat cards so their count-up and sparkline
-  // animations replay, the RN equivalent of the website's refresh reloading the page.
+  // Bumped on every refresh and used as a `key` on the stat cards
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => { setInventoryPage(1); }, [stockFilter, categoryFilter]);
@@ -178,7 +175,7 @@ const AdminDashboardScreen: React.FC = () => {
     { count: enquiryUnreadCount, label: 'New contact enquiries', icon: Mail, tone: 'blue' as Tone, onPress: () => goMore('Enquiries') },
   ].filter((a) => a.count > 0);
 
-  // Inventory: stock chips are counted within the chosen category.
+  // Inventory: stock chips are counted within the chosen category
   const scoped = categoryFilter === 'all' ? products : products.filter((p) => p.category === categoryFilter);
   const stockCounts = { all: scoped.length, in: 0, low: 0, out: 0 };
   scoped.forEach((p) => { stockCounts[stockTier(p.stock)]++; });

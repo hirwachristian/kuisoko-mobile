@@ -1,9 +1,7 @@
 import React from 'react';
 import { Text, StyleSheet } from 'react-native';
 
-// Ports frontend/components/MtnBadge.tsx - MTN's official logo asset isn't bundled here, so this
-// is a lightweight brand-colored stand-in (their yellow, bold wordmark) shown next to MTN-named
-// payment methods.
+// Ports frontend/components/MtnBadge.tsx
 const MtnBadge: React.FC = () => <Text style={styles.badge}>MTN</Text>;
 
 const styles = StyleSheet.create({

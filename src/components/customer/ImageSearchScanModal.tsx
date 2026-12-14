@@ -15,10 +15,7 @@ interface Props {
   onRetry: () => void;
 }
 
-// Real visual feedback for the photo-search request actually in flight (backend/src/routes/
-// products.ts hashes the uploaded photo and ranks the catalog by Hamming distance) - a sweeping
-// scan line + corner brackets over the captured photo, not just a spinner, so it reads as "your
-// photo is being analyzed" rather than a generic loading state.
+// Real visual feedback for the photo-search request actually in flight
 const ImageSearchScanModal: React.FC<Props> = ({ visible, imageUri, status, errorMessage, onClose, onRetry }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

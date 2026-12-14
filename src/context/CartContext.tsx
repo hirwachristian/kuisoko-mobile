@@ -23,10 +23,7 @@ const CartContext = createContext<CartContextValue | undefined>(undefined);
 const lineKey = (l: Pick<CartLine, 'productId' | 'selectedColor' | 'selectedSize'>) =>
   `${l.productId}__${l.selectedColor ?? ''}__${l.selectedSize ?? ''}`;
 
-// Server-persisted per account (GET/PUT/DELETE /api/cart), matching the website exactly rather
-// than a local-only cart - a shopper who adds items on the website and opens the app (or vice
-// versa) sees the same cart. Guests get an AsyncStorage snapshot instead, merged into the server
-// cart the moment they sign in (existing server quantities win per line, same as the website).
+// Server-persisted per account, matching the website exactly rather than a local-only cart
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { token, user } = useAuth();
   const { t } = useLanguage();
@@ -52,8 +49,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsLoading(true);
       try {
         if (token) {
-          // Just signed in (or app opened already signed in) - merge any guest cart built up
-          // before authenticating, then treat the server as the source of truth going forward.
+          // Just signed in
           if (!previousToken.current) {
             const guestLines = await loadGuestCart();
             if (guestLines.length > 0) {
@@ -78,14 +74,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     })();
   }, [token, loadServerCart]);
 
-  // selectedImage is remembered per line but doesn't affect which existing line a new "Add to
-  // Cart" call matches - re-adding the same product+color+size just bumps its quantity and
-  // updates the remembered photo to whichever one was on screen this time, the same way its price
-  // can be refreshed by a later add. This keeps update/remove (which only key on
-  // productId+color+size) correct without needing their own selectedImage plumbing.
+  // selectedImage is remembered per line but doesn't affect which existing line a new "Add to Cart" call matches
   const addToCart: CartContextValue['addToCart'] = async (productId, quantity, selectedColor, selectedSize, unitPrice, selectedImage) => {
-    // Rider/admin accounts aren't customers - the server rejects this too (requireCustomer), but
-    // checking here first avoids an optimistic local update for an action that's about to fail.
+    // Rider/admin accounts aren't customers
     if (user && user.role !== 'user') {
       Alert.alert(t('mobile_customer_only_action'));
       return;

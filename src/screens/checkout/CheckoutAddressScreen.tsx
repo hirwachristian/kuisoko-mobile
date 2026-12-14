@@ -26,10 +26,7 @@ const CheckoutAddressScreen: React.FC<Props> = ({ route, navigation }) => {
   const { items } = useCart();
   const directBuyItem = route.params?.directBuyItem;
   const styles = createStyles(colors);
-  // Ports frontend/pages/CartCheckout.tsx's `showContactCard` gate: a signed-out visitor tapping
-  // "Proceed to Checkout" (or "Buy Now") sees a Sign In / Continue as Guest choice before the
-  // address form, exactly like the website - browsing the storefront itself stays gate-free
-  // (GuestModeContext defaults to the Welcome screen only at first launch, not here).
+  // Ports frontend/pages/CartCheckout.tsx's `showContactCard` gate
   const [guestGateDismissed, setGuestGateDismissed] = useState(false);
 
   const [form, setForm] = useState<DeliveryAddress>({
@@ -43,10 +40,7 @@ const CheckoutAddressScreen: React.FC<Props> = ({ route, navigation }) => {
     houseBuildingNumber: '',
     additionalInfo: '',
   });
-  // Ports frontend/components/AddressForm.tsx's autofill effect: pre-fill from the customer's
-  // default Address Book entry the moment this screen mounts, but only into fields still empty -
-  // never overwrite something the shopper already typed. Guests (no token) get the blank form
-  // exactly as before.
+  // Ports frontend/components/AddressForm.tsx's autofill effect
   const hasAutofilledRef = useRef(false);
   useEffect(() => {
     if (!token || hasAutofilledRef.current) return;
@@ -67,7 +61,7 @@ const CheckoutAddressScreen: React.FC<Props> = ({ route, navigation }) => {
           additionalInfo: prev.additionalInfo || defaultAddress.additionalInfo || '',
         }));
       } catch {
-        // no saved address, or fetch failed - leave the form blank, same as before this feature
+        // no saved address, or fetch failed
       }
     })();
   }, [token]);
@@ -77,10 +71,7 @@ const CheckoutAddressScreen: React.FC<Props> = ({ route, navigation }) => {
   const [isCalculatingShipping, setIsCalculatingShipping] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Ports frontend/pages/ProductDetail.tsx's Buy Now: it bypasses the cart entirely and checks
-  // out a single item directly (CartCheckout.tsx reads `directBuyProduct` from router state
-  // instead of the cart) - directBuyItem plays the same role here, carried through route params
-  // since there's no navigation "location.state" equivalent in React Navigation.
+  // Ports frontend/pages/ProductDetail.tsx's Buy Now: it bypasses the cart entirely and checks out a single item directly
   useEffect(() => {
     if (directBuyItem) {
       setSubtotal(directBuyItem.price * directBuyItem.quantity);
@@ -96,9 +87,7 @@ const CheckoutAddressScreen: React.FC<Props> = ({ route, navigation }) => {
     });
   }, [items, directBuyItem]);
 
-  // Ports frontend/pages/CartCheckout.tsx: shipping is calculated live the moment a district is
-  // picked (debounced here since this is free text, not a dropdown) - matches POST
-  // /shipping/calculate's {district, subtotal} -> {fee, zoneName, isFreeShipping} shape exactly.
+  // Ports frontend/pages/CartCheckout.tsx: shipping is calculated live the moment a district is picked
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (!form.district.trim() || subtotal <= 0) {

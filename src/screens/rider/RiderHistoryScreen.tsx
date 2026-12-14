@@ -8,9 +8,7 @@ import { fetchMyDeliveryHistory, RiderHistoryOrder } from '../../api/rider';
 import { AppColors } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 
-// Ports frontend/pages/RiderDashboard.tsx's history tab - a personal log of past completed
-// deliveries, fetched once when this tab is first opened (matches the website's "only load on
-// first visit" behavior, capped at 50 server-side).
+// Ports frontend/pages/RiderDashboard.tsx's history tab
 const RiderHistoryScreen: React.FC = () => {
   const { token } = useAuth();
   const { t } = useLanguage();

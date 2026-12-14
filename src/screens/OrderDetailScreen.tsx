@@ -82,8 +82,7 @@ const OrderDetailScreen: React.FC<Props> = ({ route, navigation }) => {
     return () => { cancelled = true; clearInterval(interval); };
   }, [token, order?.status, orderId]);
 
-  // The store's own fixed location (for the static store marker + route line) - matches
-  // frontend/components/RiderLocationMap.tsx reading the same two fields off footer settings.
+  // The store's own fixed location
   useEffect(() => {
     if (order?.status !== 'Shipped') return;
     fetchStoreLocation()
@@ -164,12 +163,7 @@ const OrderDetailScreen: React.FC<Props> = ({ route, navigation }) => {
 
         <OrderProgressStepper status={order.status} />
 
-        {/* Ports frontend/pages/UserDashboard.tsx: appears automatically the moment an order's
-            status reaches Shipped (the backend generates a 4-digit code right then, no "get code"
-            action needed) - the customer reads this aloud to the rider in person, who types it
-            into their own (website-only - riders have no mobile app) dashboard to mark the order
-            Delivered. Nothing to fetch specially for this: fetchMyOrder already returns
-            deliveryVerificationCode on every order, it just wasn't typed/rendered here before. */}
+        {/* Ports frontend/pages/UserDashboard.tsx: appears automatically the moment an order's status reaches Shipped */}
         {order.status === 'Shipped' && order.deliveryVerificationCode && (
           <View style={styles.codeCard}>
             <View style={styles.codeIconWrap}>

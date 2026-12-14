@@ -11,9 +11,7 @@ const LANGUAGES: { code: Language; flag: string; labelKey: string }[] = [
   { code: 'kin', flag: '🇷🇼', labelKey: 'lang_kinyarwanda' },
 ];
 
-// Ports frontend/components/LanguageSwitcher.tsx: a small flag + short-label button that opens a
-// list of the two languages. Uses a Modal instead of the website's click-outside-to-close popover,
-// since that's the natural mobile equivalent.
+// Ports frontend/components/LanguageSwitcher.tsx: a small flag + short-label button that opens a list of the two languages
 const LanguageSwitcher: React.FC = () => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);

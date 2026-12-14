@@ -50,10 +50,7 @@ const CheckoutPaymentScreen: React.FC<Props> = ({ route, navigation }) => {
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
   const pollAttempts = useRef(0);
 
-  // "Wallet" only shows up as a selectable method when the admin has actually enabled it in
-  // Payment Settings - same admin-configurable payment_methods list the website's checkout reads,
-  // even though this screen's Cash on Delivery/MTN MoMo options predate that list and stay
-  // hardcoded (a pre-existing gap, not something this wallet port is meant to fix).
+  // "Wallet" only shows up as a selectable method when the admin has actually enabled it in Payment Settings
   const [walletEnabled, setWalletEnabled] = useState(false);
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
 
@@ -67,8 +64,7 @@ const CheckoutPaymentScreen: React.FC<Props> = ({ route, navigation }) => {
     }, [token])
   );
 
-  // Buy Now (directBuyItem) checks out a single item standalone, matching the website exactly -
-  // it never touched the persistent cart, so this screen must neither read from nor clear it.
+  // Buy Now checks out a single item standalone, matching the website exactly
   const cartItems: PlaceOrderItem[] = directBuyItem
     ? [directBuyItem]
     : items
@@ -184,7 +180,7 @@ const CheckoutPaymentScreen: React.FC<Props> = ({ route, navigation }) => {
           setStage('momoPhone');
         }
       } catch {
-        // transient network error - keep polling until attempt cap
+        // transient network error
       }
     }, 3000);
   };

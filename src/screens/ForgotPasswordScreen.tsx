@@ -11,11 +11,7 @@ import Logo from '../components/Logo';
 
 type Stage = 'username' | 'confirm' | 'sent';
 
-// Username-based (not email-based, since a single email can back multiple accounts in this app's
-// design) and 3-step on the website: request -> confirm -> the actual reset link is emailed and
-// opens in a browser from there. The reset-password-with-token step itself is intentionally not
-// built here - that link naturally opens in a browser regardless of platform, so there is no
-// mobile-specific screen for it (see the customer-side feature scoping notes).
+// Username-based and 3-step on the website
 const ForgotPasswordScreen: React.FC = () => {
   const { colors } = useAppTheme();
   const { t } = useLanguage();

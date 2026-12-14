@@ -103,7 +103,6 @@ const AdminCategoryDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   };
 
   // Translates the title + every item in one batch, then lets the admin review before saving
-  // (same "suggest, then edit" flow as the website - suggestions are never auto-saved).
   const handleSuggestTranslation = async () => {
     if (!token || !title.trim()) {
       Alert.alert('Enter a title first', 'Type the section title before asking for suggestions.');

@@ -60,9 +60,6 @@ export type CustomerStackParamList = {
 export type CustomerTabParamList = {
   Home: undefined;
   // `category`/`deals` left out entirely means "leave whatever filter is already active alone"
-  // (e.g. just switching to the Shop tab); `null`/`false` means "explicitly clear this filter" -
-  // distinct from omitting the key, which ShopScreen.tsx's focus-effect relies on to tell "go to
-  // Shop with no filter" (Explore More, See All, Continue Shopping) apart from a plain tab press.
   Shop: { category?: string | null; deals?: boolean } | undefined;
   Cart: undefined;
   Wishlist: undefined;
@@ -124,10 +121,7 @@ const CustomerTabs: React.FC = () => {
 
 const styles = StyleSheet.create({ tabsWrap: { flex: 1 } });
 
-// One shared stack wraps the whole tab bar so any tab can push Product Detail, Checkout, Group
-// Order, Order History/Detail, About, or Contact - keeps those as single screens instead of
-// duplicating them per-tab-stack, and mirrors the website's flat routing (any page can link to
-// /product/:id or /cart regardless of where you started).
+// One shared stack wraps the whole tab bar
 const CustomerNavigator: React.FC = () => {
   const { colors } = useAppTheme();
   return (

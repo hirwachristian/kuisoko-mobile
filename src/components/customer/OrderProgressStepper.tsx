@@ -12,14 +12,12 @@ const STEPS: { status: OrderStatus; label: string }[] = [
   { status: 'Delivered', label: 'Delivered' },
 ];
 
-// Ports frontend/pages/UserDashboard.tsx's order-detail progress stepper. A separate component
-// from CheckoutStepper.tsx (that one's steps/labels are Cart/Address/Payment and it's wired into
-// a working checkout flow not worth risking) even though the circle/connector visuals match.
+// Ports frontend/pages/UserDashboard.tsx's order-detail progress stepper
 const OrderProgressStepper: React.FC<{ status: OrderStatus }> = ({ status }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
   const currentIndex = STEPS.findIndex((s) => s.status === status);
-  // Cancelled/Returned aren't a point on this line - nothing to show.
+  // Cancelled/Returned aren't a point on this line
   if (currentIndex === -1) return null;
 
   return (

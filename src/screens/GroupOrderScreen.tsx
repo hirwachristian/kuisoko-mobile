@@ -99,7 +99,7 @@ const GroupOrderScreen: React.FC<Props> = ({ route, navigation }) => {
     );
   }
 
-  // View mode: a code exists (either passed in, or just created) - show live progress + join form.
+  // View mode: a code exists
   if (code) {
     return (
       <SafeAreaView style={styles.container}>
@@ -169,7 +169,7 @@ const GroupOrderScreen: React.FC<Props> = ({ route, navigation }) => {
     );
   }
 
-  // Start mode: launched from a product's "Start Group Order" button, before a code exists.
+  // Start mode: launched from a product's "Start Group Order" button, before a code exists
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">

@@ -21,7 +21,7 @@ const STATE_META: Record<CouponState, { label: string; tone: Tone }> = {
   'used-up': { label: 'Used up', tone: 'amber' },
 };
 
-/** What a shopper would experience right now if they typed this code at checkout. */
+/** What a shopper would experience right now if they typed this code at checkout */
 export const couponState = (c: Coupon): CouponState => {
   if (c.expiresAt && new Date(c.expiresAt).getTime() < Date.now()) return 'expired';
   if (c.usageLimit !== null && c.usageCount >= c.usageLimit) return 'used-up';
@@ -40,7 +40,7 @@ const FILTERS: { value: 'all' | CouponState; label: string }[] = [
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Africa/Kigali', day: 'numeric', month: 'short', year: 'numeric' });
 
-/** Human countdown for an upcoming expiry: "today", "tomorrow", "in 3 days". */
+/** Human countdown for an upcoming expiry: "today", "tomorrow", "in 3 days" */
 const expiresIn = (iso: string) => {
   const days = Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
   if (days <= 0) return 'today';

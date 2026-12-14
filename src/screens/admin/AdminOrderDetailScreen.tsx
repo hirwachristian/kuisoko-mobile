@@ -40,9 +40,7 @@ const AdminOrderDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   const [isGeneratingInvoice, setIsGeneratingInvoice] = useState(false);
   const [isSendingInvoice, setIsSendingInvoice] = useState(false);
 
-  // Same as the website's handleViewDetails: opening an order marks it read (clears the bell), and
-  // a still-Pending order moves to Processing - that status change is what lowers the Orders tab
-  // badge (which counts Pending orders).
+  // Same as the website's handleViewDetails: opening an order marks it read, and a still-Pending order moves to Processing
   const load = useCallback(async () => {
     if (!token) return;
     const [{ order: o }, { users }] = await Promise.all([fetchOrder(orderId, token), fetchUsers(token)]);

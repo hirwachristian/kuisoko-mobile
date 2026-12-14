@@ -1,13 +1,11 @@
 // Mirrors the relevant slice of frontend/types.ts and the backend's admin API response shapes
-// (see backend/src/routes/*.ts) - kept to what the mobile app's screens actually render/send.
 
 export interface ProductVariant {
   id: string;
   sku?: string;
   color?: string;
   size?: string;
-  // Set instead of color/size for a per-image-stock row - one of the product's own `images`,
-  // giving that specific photo its own stock rather than varying by color or size.
+  // Set instead of color/size for a per-image-stock row
   imageUrl?: string;
   price: number;
   stock: number;
@@ -33,9 +31,7 @@ export interface Product {
   category: string;
   subCategory: string;
   images: string[];
-  /** Subset of `images` the admin picked to represent this product on cards/listings - independent
-   * of variants/per-image-stock, so it works even with no color/size/image-stock variants at all.
-   * Falls back to images[0] wherever this is empty. */
+  /** Subset of `images` the admin picked to represent this product on cards/listings */
   thumbnailImages?: string[];
   videoUrls?: string[];
   rating: number;
@@ -43,16 +39,12 @@ export interface Product {
   stock: number;
   featured?: boolean;
   groupBuyEnabled?: boolean;
-  /** When true (default) and this product has no color/size or per-image-stock variants, its
-   * photos are treated as angles/features of one item - Add to Cart/Buy Now always attach
-   * images[0] regardless of which photo was on screen. */
+  /** When true and this product has no color/size or per-image-stock variants */
   isSingleProduct?: boolean;
   colorImages?: Record<string, string>;
-  /** Same idea as colorImages, but keyed by size instead of color, and a size can point at more
-   * than one photo - each entry is the list of photos checked for that size. */
+  /** Same idea as colorImages, but keyed by size instead of color, and a size can point at more than one photo */
   sizeImages?: Record<string, string[]>;
-  /** Per-image name/description override, keyed by image URL (one of `images`) - both optional.
-   * Falls back to this product's own name/description wherever an image has no entry here. */
+  /** Per-image name/description override, keyed by image URL */
   imageDetails?: Record<string, { name?: string; description?: string }>;
   variants: ProductVariant[];
   reviewsList?: ProductReview[];
@@ -72,7 +64,7 @@ export interface User {
   unread?: boolean;
   twoFactorEnabled?: boolean;
   registrationDate?: string;
-  /** Wallet balance, RWF - only ever changed server-side via lib/wallet.ts's adjustBalance(). */
+  /** Wallet balance, RWF */
   balance?: number;
 }
 
@@ -102,9 +94,7 @@ export interface DeliveryAddress {
   additionalInfo?: string;
 }
 
-// A saved Address Book entry - backend/src/routes/addresses.ts, already shared with the website
-// (frontend/types.ts's SavedAddress). lat/lng are set by free server-side geocoding and may be
-// absent right after creation.
+// A saved Address Book entry
 export interface SavedAddress {
   id: string;
   label: string;
@@ -302,17 +292,12 @@ export interface CartLine {
   quantity: number;
   selectedColor?: string | null;
   selectedSize?: string | null;
-  // The exact product photo shown when this line was added - lets a product with no color
-  // variants (e.g. several plain photos of different cap styles) still carry the specific photo
-  // the customer was looking at through cart, checkout, and the saved order, instead of always
-  // falling back to the product's first image.
+  // The exact product photo shown when this line was added
   selectedImage?: string | null;
   unitPrice?: number | null;
 }
 
-// A cart line joined against the live product catalog - what every cart/checkout screen actually
-// renders (the server only stores CartLine; the product's name/image/current price/stock come
-// from whatever GET /products already returned).
+// A cart line joined against the live product catalog
 export interface CartItem extends CartLine {
   product: Product;
 }

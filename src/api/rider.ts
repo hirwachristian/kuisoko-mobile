@@ -35,8 +35,7 @@ export interface ReassignedNotice {
   newRiderName: string | null;
 }
 
-// Ports backend/src/routes/riders.ts exactly - see there for the full contract (narrow
-// projections, one-active-delivery-at-a-time rule, etc.).
+// Ports backend/src/routes/riders.ts exactly
 export const fetchMyDeliveries = (token: string) =>
   apiFetch<{ orders: RiderOrder[] }>('/riders/me/orders', {}, token);
 
@@ -55,8 +54,6 @@ export const fetchReassignedNotices = (token: string) =>
 export const postRiderLocation = (lat: number, lng: number, token: string) =>
   apiFetch('/riders/me/location', { method: 'POST', body: JSON.stringify({ lat, lng }) }, token);
 
-// `keepalive` (fetch's own option, no RN equivalent needed) let the website's version survive a
-// page unload mid-request - not applicable here, since backgrounding the RN app doesn't tear down
-// its JS context the same way a closed browser tab does.
+// `keepalive` let the website's version survive a page unload mid-request
 export const notifyRiderStoppedSharing = (token: string) =>
   apiFetch('/riders/me/stop-sharing', { method: 'POST' }, token);

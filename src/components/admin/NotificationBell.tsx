@@ -26,7 +26,7 @@ interface Notif {
   type: NotifType;
   title: string;
   body: string;
-  /** Epoch ms of when the event happened; 0 when it has no time (stock alerts). */
+  /** Epoch ms of when the event happened; 0 when it has no time */
   time: number;
   unread: boolean;
   actionLabel: string;
@@ -51,10 +51,7 @@ const epoch = (iso?: string | null) => {
   return isNaN(t) ? 0 : t;
 };
 
-// Ports frontend/components/NotificationPanel.tsx: the feed is built client-side from data the
-// existing endpoints already expose (there's no notifications table), sorted newest first and
-// grouped by day, with live stock alerts in their own section underneath. Shown as a full-screen
-// modal - the natural phone equivalent of the website's slide-out panel.
+// Ports frontend/components/NotificationPanel.tsx
 const NotificationBell: React.FC = () => {
   const { token } = useAuth();
   const s = useAdminSurface();
@@ -176,13 +173,13 @@ const NotificationBell: React.FC = () => {
       })),
     ]
       .filter((n) => !dismissed.has(n.id))
-      // Newest first, by when each event actually happened.
+      // Newest first, by when each event actually happened
       .sort((a, b) => b.time - a.time);
 
     setNotifications(list);
   }, [token, navigation]);
 
-  // Keeps the bell's count fresh whenever the dashboard comes back into view.
+  // Keeps the bell's count fresh whenever the dashboard comes back into view
   useFocusEffect(useCallback(() => { load().catch(() => {}); }, [load]));
 
   const openPanel = async () => {
@@ -213,7 +210,7 @@ const NotificationBell: React.FC = () => {
       Promise.resolve(n.markRead()).then(() => refreshAdminNotifications()).catch(() => {});
       setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, unread: false } : x)));
     }
-    if (n.type === 'review') return; // no review screen in the app yet - opening just marks it read
+    if (n.type === 'review') return; // no review screen in the app yet
     close();
     n.go();
   };
@@ -231,8 +228,7 @@ const NotificationBell: React.FC = () => {
     }
   };
 
-  // Dismissal is stored server-side (POST /notifications/dismissed) against the same composite ids
-  // the website builds, so dismissing here also hides it on the website and vice versa.
+  // Dismissal is stored server-side against the same composite ids the website builds
   const handleDismissOne = (id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
     if (token) dismissNotifications([id], token).catch(() => {});
@@ -401,7 +397,7 @@ const NotificationBell: React.FC = () => {
             }
           />
 
-          {/* Labeled close bar - an unmissable way out, as on the website. */}
+          {/* Labeled close bar */}
           <View style={{ backgroundColor: s.card, borderTopWidth: 1, borderTopColor: s.border, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10 + insets.bottom }}>
             <TouchableOpacity onPress={close} style={{ height: 44, borderRadius: 10, borderWidth: 1, borderColor: s.border, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}>
               <X size={16} color={s.body} />

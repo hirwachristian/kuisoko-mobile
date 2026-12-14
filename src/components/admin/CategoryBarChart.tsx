@@ -23,10 +23,7 @@ const AnimatedRect = Animated.createAnimatedComponent(Rect);
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
 const AnimatedPolygon = Animated.createAnimatedComponent(Polygon);
 
-// Ports frontend/components/CategoryPerformanceChart.tsx exactly: a single ComposedChart (bar +
-// line + area over the same categories) with a Bar/Line/Both toggle, gridlines, and a tooltip -
-// the touch equivalent of the website's hover tooltip (frontend's CustomTooltip shows
-// "{value} Products" on hover; tapping a column here shows the same).
+// Ports frontend/components/CategoryPerformanceChart.tsx exactly
 const CategoryBarChart: React.FC<{ data: CategoryBarDatum[] }> = ({ data }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
@@ -133,9 +130,7 @@ const CategoryBarChart: React.FC<{ data: CategoryBarDatum[] }> = ({ data }) => {
                     ))}
                   </>
                 )}
-                {/* Invisible full-height tap targets, one per category column, so tapping
-                    anywhere in a column (bar or line area) reveals that category's tooltip -
-                    the touch equivalent of hovering the chart on the website. */}
+                {/* Invisible full-height tap targets, one per category column, so tapping anywhere in a column reveals that category's tooltip */}
                 {points.map((p, i) => (
                   <Rect
                     key={`hit-${i}`}

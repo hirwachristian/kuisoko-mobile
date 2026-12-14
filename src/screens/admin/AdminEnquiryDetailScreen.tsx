@@ -30,8 +30,7 @@ const AdminEnquiryDetailScreen: React.FC<Props> = ({ route, navigation }) => {
   const [replyBody, setReplyBody] = useState('');
   const [isSending, setIsSending] = useState(false);
 
-  // GET /enquiries/:id marks it read server-side as a side effect (backend/src/routes/enquiries.ts)
-  // - refresh the "More" tab badge right after so it doesn't wait for the next poll tick.
+  // GET /enquiries/:id marks it read server-side as a side effect
   const load = useCallback(async () => {
     if (!token) return;
     const { enquiry: fetched } = await fetchEnquiry(enquiryId, token);

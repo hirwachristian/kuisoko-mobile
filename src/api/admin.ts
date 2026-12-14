@@ -40,7 +40,7 @@ export const updateProduct = (id: string, data: Partial<ProductInput>, token: st
 export const deleteProduct = (id: string, token: string) =>
   apiFetch<void>(`/products/${id}`, { method: 'DELETE' }, token);
 
-// CSV export/import bypass apiFetch since the response/request isn't JSON.
+// CSV export/import bypass apiFetch since the response/request isn't JSON
 export const exportProductsCsv = async (token: string): Promise<string> => {
   const response = await fetch(`${API_BASE_URL}/products/export/csv`, { headers: { Authorization: `Bearer ${token}` } });
   if (!response.ok) throw new ApiError(response.status, 'Could not export products.');
@@ -202,7 +202,6 @@ export const fetchDismissedNotificationIds = (token: string) => apiFetch<{ ids: 
 export const dismissNotifications = (ids: string[], token: string) =>
   apiFetch<void>('/notifications/dismissed', { method: 'POST', body: JSON.stringify({ ids }) }, token);
 
-// POST /notifications/mark-all-read clears every unread flag the feed reads (orders, rider alerts,
-// deliveries, users, reviews, subscribers, returns) in one call - same as the website's button.
+// POST /notifications/mark-all-read clears every unread flag the feed reads in one call
 export const markAllNotificationsRead = (token: string) =>
   apiFetch<void>('/notifications/mark-all-read', { method: 'POST' }, token);

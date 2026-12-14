@@ -35,7 +35,7 @@ const AdminStoreConfigScreen: React.FC = () => {
       fetchShippingZones(),
       fetchFreeShippingThreshold(),
     ]);
-    // Default zone first, then alphabetical - same order the website shows.
+    // Default zone first, then alphabetical
     setZones([...fetchedZones].sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name)));
     setThreshold(String(freeShippingThreshold));
     setSavedThreshold(String(freeShippingThreshold));

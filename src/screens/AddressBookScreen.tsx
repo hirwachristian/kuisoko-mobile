@@ -15,8 +15,7 @@ const EMPTY_FORM: SavedAddressInput = {
   streetAddress: '', houseBuildingNumber: '', additionalInfo: '', isDefault: false,
 };
 
-// A small, honest touch - pick an icon by what the free-text label actually says, rather than a
-// generic pin for every card. Mirrors frontend/pages/UserDashboard.tsx's addressIconFor.
+// A small, honest touch
 const iconFor = (label: string) => {
   const lower = label.toLowerCase();
   if (lower.includes('home')) return Home;
@@ -25,9 +24,7 @@ const iconFor = (label: string) => {
   return MapPin;
 };
 
-// Ports frontend/pages/UserDashboard.tsx's Address Book tab - a real, brand-new mobile feature
-// (there was no saved-addresses concept on mobile before this). Tapping a card shows its map below
-// (only one at a time, hidden until tapped), matching the website exactly.
+// Ports frontend/pages/UserDashboard.tsx's Address Book tab
 const AddressBookScreen: React.FC = () => {
   const { colors } = useAppTheme();
   const { token } = useAuth();

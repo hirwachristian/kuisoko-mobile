@@ -23,10 +23,7 @@ interface ProductCardProps {
   onPress: () => void;
 }
 
-// Ports frontend/components/ProductCard.tsx's grid card: image, out-of-stock/discount badges,
-// wishlist heart, name + star rating, color-coded stock text, price (+ struck-through original),
-// and a Buy button that adds the base product to cart - variant selection (color/size) happens on
-// the product detail page, matching the website (the card never prompts for variants).
+// Ports frontend/components/ProductCard.tsx's grid card
 const ProductCard: React.FC<ProductCardProps> = ({ product, onPress }) => {
   const { colors } = useAppTheme();
   const { productIds, toggleWishlist } = useWishlist();

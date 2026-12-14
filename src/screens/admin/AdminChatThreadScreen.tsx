@@ -44,8 +44,6 @@ const AdminChatThreadScreen: React.FC<Props> = ({ route, navigation }) => {
   const listRef = useRef<FlatList<Row>>(null);
 
   // GET /chat/messages/:userId marks this thread's messages read server-side as a side effect
-  // (backend/src/routes/chat.ts) - refresh the "More" tab badge right after so it doesn't wait for
-  // the next poll tick.
   const load = useCallback(async () => {
     if (!token) return;
     const { messages: fetched } = await fetchThread(userId, token);

@@ -30,7 +30,7 @@ const AdminMessagesScreen: React.FC<Props> = ({ navigation }) => {
     setConversations([...fetched].sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()));
   }, [token]);
 
-  // Refresh on focus and every 15s while the screen is open, like the website's polling.
+  // Refresh on focus and every 15s while the screen is open, like the website's polling
   useFocusEffect(useCallback(() => {
     load().catch(() => {}).finally(() => setIsLoading(false));
     const t = setInterval(() => { load().catch(() => {}); }, 15000);

@@ -7,12 +7,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useGuestMode } from '../context/GuestModeContext';
 import Logo from '../components/Logo';
 
-// The first thing a fresh install (or a scanned Expo Go QR link) lands on - matches the website's
-// home page hero copy (frontend/translations.ts home_hero_*). Leads with "Start Shopping" as the
-// one prominent action (straight into the guest-accessible storefront, same as the website itself
-// requires no account to browse) rather than putting Sign In first - asking a brand-new visitor to
-// authenticate before they've even seen a product reads as a wall, not a welcome. Sign In and
-// Create an account are still one tap away, just visually secondary to browsing.
+// The first thing a fresh install lands on
 const WelcomeScreen: React.FC = () => {
   const { colors } = useAppTheme();
   const { t } = useLanguage();

@@ -12,14 +12,14 @@ import type { AdminMoreStackParamList } from '../../navigation/AdminNavigator';
 
 type Props = NativeStackScreenProps<AdminMoreStackParamList, 'CouponForm'>;
 
-/** The picked day is the last day the code works: it expires at the end of that day, Kigali time. */
+/** The picked day is the last day the code works: it expires at the end of that day, Kigali time */
 const endOfKigaliDay = (d: Date) => {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return new Date(`${y}-${m}-${day}T23:59:59+02:00`);
 };
-/** Turn a stored expiry back into a local date for the picker (the Kigali calendar day it ends on). */
+/** Turn a stored expiry back into a local date for the picker */
 const kigaliDayOf = (iso: string) => {
   const parts = new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Africa/Kigali' }).split('-').map(Number);
   return new Date(parts[0], parts[1] - 1, parts[2], 12);
@@ -118,7 +118,7 @@ const AdminCouponFormScreen: React.FC<Props> = ({ route, navigation }) => {
 
   if (isLoading) return <LoadingScreen />;
 
-  // Plain-language summary of the coupon being typed, same as the website's preview line.
+  // Plain-language summary of the coupon being typed, same as the website's preview line
   const previewValue = parseFloat(discountValue);
   const discountText = discountType === 'percentage' ? `${previewValue}% off` : `${formatRwf(previewValue)} off`;
   const previewText = !isNaN(previewValue) && previewValue > 0

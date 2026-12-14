@@ -6,9 +6,7 @@ import { useAppTheme } from '../context/ThemeContext';
 import { fetchSiteImages } from '../api/customer';
 import Logo from '../components/Logo';
 
-// Mirrors frontend/components/AboutSection.tsx's copy - mostly-static content, so kept English-
-// primary rather than fully i18n'd (see the mobile app's translation scoping note: high-traffic
-// screens like Home/Cart/Checkout are fully translated, static informational pages are not yet).
+// Mirrors frontend/components/AboutSection.tsx's copy
 const FEATURES = [
   { Icon: ShieldCheck, title: 'Trusted Marketplace', text: 'Every seller and product on KuISOKO is vetted so you can shop with confidence.' },
   { Icon: Truck, title: 'Fast Delivery', text: 'Reliable delivery across Rwanda, with live rider tracking on the way to you.' },
@@ -16,10 +14,7 @@ const FEATURES = [
   { Icon: Sparkles, title: 'Quality Products', text: 'Skincare, beauty, and everyday essentials curated for quality.' },
 ];
 
-// Used whenever the admin hasn't configured any About Us images yet (GET /site-images/public
-// comes back empty). Mobile has no bundled copy of these (unlike the website, which has local
-// files under frontend/public/about/) so this points at the website's own hosted copies, same
-// reasoning as HomeScreen.tsx's DEFAULT_HERO_SLIDES.
+// Used whenever the admin hasn't configured any About Us images yet
 const DEFAULT_ABOUT_IMAGES = [
   'https://kuisoko.store/about/about-1.jpg',
   'https://kuisoko.store/about/about-2.jpg',
@@ -32,9 +27,7 @@ const AboutScreen: React.FC = () => {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [aboutImages, setAboutImages] = useState<string[]>([]);
   const images = aboutImages.length > 0 ? aboutImages : DEFAULT_ABOUT_IMAGES;
-  // A single reused fade value (rather than one Animated.Value per slide, like HomeScreen's hero)
-  // - only one image is ever on screen here, so fading it in on each slide change is enough for a
-  // simple crossfade-style transition without any per-index bookkeeping to keep in sync.
+  // A single reused fade value
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {

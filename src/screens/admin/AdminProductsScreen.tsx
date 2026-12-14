@@ -19,7 +19,7 @@ import type { AdminProductsStackParamList } from '../../navigation/AdminNavigato
 type Props = NativeStackScreenProps<AdminProductsStackParamList, 'ProductsList'>;
 type StockFilter = 'all' | 'in' | 'low' | 'out';
 
-/** Same 3 tiers as the website's admin (out / under 10 / in stock). */
+/** Same 3 tiers as the website's admin */
 const stockTier = (stock: number): 'out' | 'low' | 'in' => (stock <= 0 ? 'out' : stock < 10 ? 'low' : 'in');
 
 const StockBadge: React.FC<{ stock: number }> = ({ stock }) => {

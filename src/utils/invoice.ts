@@ -2,17 +2,12 @@ import { Asset } from 'expo-asset';
 import { readAsStringAsync, EncodingType } from 'expo-file-system/legacy';
 import { Order } from '../types';
 
-// The store deals exclusively in RWF (mirrors frontend/context/AppContext.tsx's getFormattedPrice
-// comment). order.currency is a nullable free-text DB column that's almost never actually set at
-// order-creation time - a default parameter here wouldn't help since `null` is an explicit value,
-// not `undefined`, so this must hardcode the label rather than trust that column.
+// The store deals exclusively in RWF. order.currency is a nullable free-text DB column that's almost never actually set at order-creation time
 const formatPrice = (value: number) => `RWF ${Math.round(value).toLocaleString()}`;
 
 let cachedStampBase64: string | null = null;
 
-// The website embeds a rotated company-stamp PNG on every invoice (AdminManageOrders.tsx) -
-// bundled as a local asset here (rather than fetched live) so invoice generation works offline
-// and never depends on the website's own asset path staying reachable.
+// The website embeds a rotated company-stamp PNG on every invoice
 async function getStampDataUri(): Promise<string> {
   if (cachedStampBase64) return cachedStampBase64;
   const asset = Asset.fromModule(require('../../assets/invoice-stamp.png'));
@@ -24,8 +19,7 @@ async function getStampDataUri(): Promise<string> {
 
 let cachedLogoBase64: string | null = null;
 
-// Same bundled-asset/data-URI approach as the stamp above - the official circular badge artwork
-// (frontend/public/branding/logo.png), not the old hand-drawn inline SVG this used to render.
+// Same bundled-asset/data-URI approach as the stamp above
 async function getLogoDataUri(): Promise<string> {
   if (cachedLogoBase64) return cachedLogoBase64;
   const asset = Asset.fromModule(require('../../assets/invoice-logo.png'));
@@ -35,8 +29,7 @@ async function getLogoDataUri(): Promise<string> {
   return cachedLogoBase64;
 }
 
-// Mirrors frontend/pages/AdminManageOrders.tsx's invoice markup (same layout, fonts sizes and
-// colors) so a PDF generated from the app looks identical to one generated from the website.
+// Mirrors frontend/pages/AdminManageOrders.tsx's invoice markup
 export async function buildInvoiceHtml(order: Order, adminName: string, adminEmail: string): Promise<string> {
   const stampDataUri = await getStampDataUri();
   const logoDataUri = await getLogoDataUri();
